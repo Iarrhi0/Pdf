@@ -17,6 +17,10 @@ public sealed class DownloadJob
     public string MediaUrl { get; set; } = "";
     public MediaKind Kind { get; set; }
     public string Referer { get; set; } = "";
+    /// <summary>Autres flux vus sur la page : le plus long est choisi (évite les pubs).</summary>
+    public System.Collections.Generic.List<string> Alternates { get; set; } = new();
+    /// <summary>Épisode sans lien : « groupe:index » du bouton à cliquer sur la page.</summary>
+    public string ClickRef { get; set; } = "";
     /// <summary>Qualité voulue (hauteur en pixels, 0 = meilleure).</summary>
     public int Quality { get; set; }
     public string QualityLabel { get; set; } = "";

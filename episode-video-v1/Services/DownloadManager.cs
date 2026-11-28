@@ -73,8 +73,11 @@ public sealed class DownloadManager : IDisposable
         return (s.Count(j => j.State.IsRunning()), s.Count(j => j.State == JobState.Queued), s.Count(j => j.State == JobState.Paused), s.Count(j => j.State == JobState.Saved), s.Count(j => j.State == JobState.Error));
     }
 
-    /// <summary>Ajoute un épisode (page) ou un flux déjà capturé.</summary>
     public int Add(IEnumerable<(string Url, string Series, string Title, double? Number, MediaInfo? Media)> items, int quality, bool? paused = null)
+        => Add(items.Select(i => (i.Url, i.Series, i.Title, i.Number, i.Media, new List<string>(), "")), quality, paused);
+
+    /// <summary>Ajoute un épisode (page, bouton à cliquer) ou un flux déjà capturé, avec les autres flux vus.</summary>
+    public int Add(IEnumerable<(string Url, string Series, string Title, double? Number, MediaInfo? Media, List<string> Alternates, string ClickRef)> items, int quality, bool? paused = null)
     {
         bool p = paused ?? _settings.StartPaused;
         int added = 0;
@@ -85,11 +88,11 @@ public sealed class DownloadManager : IDisposable
             {
                 if (!Uri.TryCreate(it.Url, UriKind.Absolute, out var u)) continue;
                 string media = it.Media?.Url ?? "";
-                if (_jobs.Any(j => j.State != JobState.Removed && (string.Equals(j.Url, u.AbsoluteUri, StringComparison.OrdinalIgnoreCase) && j.MediaUrl == media))) continue;
+                if (_jobs.Any(j => j.State != JobState.Removed && string.Equals(j.Url, u.AbsoluteUri, StringComparison.OrdinalIgnoreCase) && j.MediaUrl == media && j.ClickRef == it.ClickRef)) continue;
                 _jobs.Add(new DownloadJob
                 {
                     Id = _nextId++, Url = u.AbsoluteUri, Series = UrlTools.Sanitize(it.Series), Title = UrlTools.Sanitize(it.Title), Number = it.Number,
-                    MediaUrl = media, Kind = it.Media?.Kind ?? MediaKind.Unknown, Referer = it.Media?.Referer ?? "",
+                    MediaUrl = media, Kind = it.Media?.Kind ?? MediaKind.Unknown, Referer = it.Media?.Referer ?? "", Alternates = it.Alternates ?? new(), ClickRef = it.ClickRef ?? "",
                     Quality = quality, QualityLabel = AppSettings.QualityText(quality),
                     State = p ? JobState.Paused : JobState.Queued, ResumeState = JobState.Queued, Phase = p ? "En pause" : "En attente", Order = ++order
                 });
@@ -248,10 +251,11 @@ public sealed class DownloadManager : IDisposable
                 Notify = () => NotifyThrottled()
             };
 
-            Set(job, gen, JobState.Download, $"Téléchargement • {job.Kind} • {job.QualityLabel}");
             string final;
             try
             {
+                await ChooseBestStreamAsync(job, ctx);
+                Set(job, gen, JobState.Download, $"Téléchargement • {job.Kind} • {job.QualityLabel}");
                 final = await Download(job, ctx, targetNoExt);
             }
             catch (Exception ex) when (ex is HttpRequestException or InvalidDataException && !token.IsCancellationRequested && job.Kind != MediaKind.YtDlp)
@@ -261,8 +265,16 @@ public sealed class DownloadManager : IDisposable
                 job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.ReceivedBytes = 0; job.TotalBytes = 0;
                 TryDelete(work); Directory.CreateDirectory(work);
                 await ResolveAsync(job, gen, token);
+                await ChooseBestStreamAsync(job, ctx);
                 Set(job, gen, JobState.Download, $"Téléchargement • {job.Kind} • {job.QualityLabel}");
                 final = await Download(job, ctx, targetNoExt);
+            }
+            // jamais « Terminé » pour un fichier vide ou une pub
+            long len = new FileInfo(final).Length;
+            if (len < 400_000)
+            {
+                try { File.Delete(final); } catch { }
+                throw new InvalidDataException($"Fichier trop petit ({len} o) : c'était une pub ou un faux flux. Lance la vraie vidéo puis réessaie.");
             }
 
             EnsureGen(job, gen);
@@ -283,6 +295,7 @@ public sealed class DownloadManager : IDisposable
             if (job.Generation != gen || job.State == JobState.Removed) return;
             job.SpeedBps = 0;
             bool fatal = ex is ProtectedMediaException or NeedToolException;
+            if (ex is InvalidDataException) { job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.Alternates.Clear(); } // prochain essai : nouvelle recherche du flux
             if (!fatal && job.AutoRetries < _settings.AutoRetry && !_life.IsCancellationRequested)
             {
                 job.AutoRetries++;
@@ -321,6 +334,25 @@ public sealed class DownloadManager : IDisposable
         }
     }
 
+    /// <summary>Parmi les flux HLS vus sur la page, garde le plus long (une pub dure quelques secondes).</summary>
+    private async Task ChooseBestStreamAsync(DownloadJob job, DownloadContext ctx)
+    {
+        var hls = new List<string>();
+        if (job.Kind == MediaKind.Hls && job.MediaUrl.Length > 0) hls.Add(job.MediaUrl);
+        hls.AddRange(job.Alternates.Where(a => a.Contains(".m3u8", StringComparison.OrdinalIgnoreCase) && !hls.Contains(a)));
+        if (hls.Count == 0) return;
+        job.Phase = "Choix du bon flux…"; Notify(true);
+        string best = ""; double bestDur = 0;
+        foreach (var u in hls)
+        {
+            double d = await HlsDownloader.ProbeAsync(ctx, u);
+            if (d > bestDur) { bestDur = d; best = u; }
+        }
+        if (best.Length == 0) return;
+        if (bestDur < 45) throw new InvalidDataException($"Seul un flux de {bestDur:0} s a été vu (pub). Lance la vraie vidéo puis réessaie.");
+        job.MediaUrl = best; job.Kind = MediaKind.Hls;
+    }
+
     private async Task ResolveAsync(DownloadJob job, int gen, CancellationToken token)
     {
         // lien direct collé (mp4 / m3u8) : rien à chercher
@@ -329,13 +361,14 @@ public sealed class DownloadManager : IDisposable
         if (path.EndsWith(".mp4") || path.EndsWith(".webm") || path.EndsWith(".mkv")) { job.MediaUrl = job.Url; job.Kind = MediaKind.Direct; return; }
         if (path.EndsWith(".mpd")) { job.MediaUrl = job.Url; job.Kind = MediaKind.Dash; return; }
 
-        Set(job, gen, JobState.Render, "Recherche de la vidéo sur la page…");
-        var found = await _resolver.ResolveAsync(job.Url, token);
+        Set(job, gen, JobState.Render, job.ClickRef.Length > 0 ? "Ouverture de l'épisode sur la page…" : "Recherche de la vidéo sur la page…");
+        var found = await _resolver.ResolveAsync(job.Url, token, job.ClickRef);
         EnsureGen(job, gen);
         var pick = MediaSniffer.Pick(found, job.Quality);
         if (pick != null)
         {
             job.MediaUrl = pick.Url; job.Kind = pick.Kind; job.Referer = pick.Referer;
+            job.Alternates = found.Where(m => m.Url != pick.Url).Select(m => m.Url).ToList();
             Set(job, gen, JobState.Engine5, $"Vidéo trouvée • {pick.Label}");
             return;
         }
@@ -357,7 +390,7 @@ public sealed class DownloadManager : IDisposable
         {
             string w = WorkDir(j);
             (_active.TryGetValue(j.Id, out var t) ? t : Task.CompletedTask).ContinueWith(_ => TryDelete(w)).Wait(3000);
-            j.ReceivedBytes = j.TotalBytes = 0; j.Segments = j.SegmentsDone = 0; j.MediaUrl = ""; j.Kind = MediaKind.Unknown; j.Target = "";
+            j.ReceivedBytes = j.TotalBytes = 0; j.Segments = j.SegmentsDone = 0; j.MediaUrl = ""; j.Kind = MediaKind.Unknown; j.Target = ""; j.Alternates.Clear();
         }
         j.State = JobState.Queued;
     }
@@ -398,7 +431,7 @@ public sealed class DownloadManager : IDisposable
             lock (_gate)
                 list = _jobs.Where(j => j.State != JobState.Removed).Select(j => (object)new
                 {
-                    j.Id, j.Series, j.Title, j.Number, j.Url, j.MediaUrl, Kind = j.Kind.ToString(), j.Referer, j.Quality, j.QualityLabel,
+                    j.Id, j.Series, j.Title, j.Number, j.Url, j.MediaUrl, Kind = j.Kind.ToString(), j.Referer, j.Quality, j.QualityLabel, j.ClickRef, j.Alternates,
                     State = j.State.ToString(), j.Error, j.ReceivedBytes, j.TotalBytes, j.Target, j.Order, j.AddedAt
                 }).ToList();
             Directory.CreateDirectory(AppPaths.Data);
@@ -425,7 +458,8 @@ public sealed class DownloadManager : IDisposable
                 Enum.TryParse(S("Kind", "Unknown"), out MediaKind kind);
                 var j = new DownloadJob
                 {
-                    Id = (int)L("Id"), Series = S("Series", "Vidéos"), Title = S("Title", "Vidéo"), Url = S("Url"), MediaUrl = S("MediaUrl"), Kind = kind, Referer = S("Referer"),
+                    Id = (int)L("Id"), Series = S("Series", "Vidéos"), Title = S("Title", "Vidéo"), Url = S("Url"), MediaUrl = S("MediaUrl"), Kind = kind, Referer = S("Referer"), ClickRef = S("ClickRef"),
+                    Alternates = e.TryGetProperty("Alternates", out var al) && al.ValueKind == JsonValueKind.Array ? al.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList() : new(),
                     Quality = (int)L("Quality"), QualityLabel = S("QualityLabel"), State = st, Phase = st.Label(), Error = S("Error"),
                     ReceivedBytes = L("ReceivedBytes"), TotalBytes = L("TotalBytes"), Target = S("Target"),
                     Order = e.TryGetProperty("Order", out var o) && o.TryGetDouble(out double od) ? od : _jobs.Count,

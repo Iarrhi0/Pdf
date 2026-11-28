@@ -82,7 +82,7 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
     }
 
     /// <summary>Ouvre la page et renvoie les flux vidéo trouvés (vide si rien en ~35 s).</summary>
-    public async Task<List<MediaInfo>> ResolveAsync(string url, CancellationToken token)
+    public async Task<List<MediaInfo>> ResolveAsync(string url, CancellationToken token, string clickRef = "")
     {
         await _free.WaitAsync(token);
         Slot? slot = null;
@@ -91,6 +91,23 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
             slot = await Ui(() => Task.FromResult(_available.Dequeue()));
             var s = slot;
             await Ui(() => { s.Sniffer.Reset(url); lock (s.Frames) s.Frames.Clear(); s.View.CoreWebView2.Navigate(url); return Task.FromResult(0); });
+            if (clickRef.Length > 0)
+            {
+                // épisode sans lien : on attend la page, on retrouve le bouton « Épisode N » et on clique dessus
+                var parts = clickRef.Split(':');
+                bool clicked = false;
+                for (int t = 0; t < 12 && !clicked; t++)
+                {
+                    await Task.Delay(1500, token);
+                    string res = await Ui(async () =>
+                    {
+                        try { return await s.View.CoreWebView2.ExecuteScriptAsync(SeriesJs + $";(function(){{var g=(window.__esvEp||[])[{int.Parse(parts[0])}];if(!g||!g[{int.Parse(parts[1])}])return 'no';var el=g[{int.Parse(parts[1])}];el.scrollIntoView();el.click();var p=el.parentElement;if(p&&p.onclick)p.click();return 'ok';}})()"); }
+                        catch { return "no"; }
+                    });
+                    if (res.Contains("ok")) { clicked = true; s.Sniffer.Reset(url); } // ignore ce qui a été vu avant le clic (pubs)
+                }
+                if (!clicked) return new List<MediaInfo>();
+            }
             var start = DateTime.Now;
             DateTime? firstFound = null;
             while ((DateTime.Now - start).TotalSeconds < 35)
@@ -158,7 +175,14 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
 document.querySelectorAll('a[href]').forEach(function(a){var h=a.href;if(!/^https?:/.test(h))return;var t=(a.textContent||'').trim().replace(/\s+/g,' ');
 var p='';try{p=decodeURIComponent(h.split('?')[0].split('/').slice(3).join('/'));}catch(e){p=h;}
 var m=rx.exec(t)||rx.exec(p);if(!m)return;var n=parseFloat(m[1].replace(',','.'));if(isNaN(n)||n>5000)return;var k=h.split('#')[0];if(seen[k])return;seen[k]=1;out.push({n:n,t:t.slice(0,90),u:k});});
-var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textContent)||document.title||'').trim().slice(0,120),items:out});})()";
+var rxT=/^\s*(?:episode|épisode|ep\.?|e)\s*0*(\d{1,4}(?:[.,]\d)?)\s*$/i,cand=[];
+document.querySelectorAll('body *').forEach(function(el){if(el.children.length>4||el.tagName==='A'||el.closest('a[href]'))return;var t=(el.innerText||'').trim();if(!t||t.length>30)return;var m=rxT.exec(t);if(m)cand.push({el:el,n:parseFloat(m[1].replace(',','.'))});});
+cand=cand.filter(function(c){return !cand.some(function(o){return o!==c&&c.el.contains(o.el);});});
+var groups=[],keys=[],btn=[];cand.forEach(function(c){var a=c.el.parentElement;while(a&&a!==document.body){var k=0;for(var i=0;i<cand.length;i++)if(a.contains(cand[i].el))k++;if(k>=3)break;a=a.parentElement;}if(!a)return;var gi=keys.indexOf(a);if(gi<0){gi=keys.length;keys.push(a);groups.push([]);}groups[gi].push(c.el);
+var lab='';var ps=a.previousElementSibling;if(ps)lab=(ps.innerText||'').trim().split('\n')[0];if(!lab&&a.parentElement)lab=(a.parentElement.innerText||'').trim().split('\n')[0];
+btn.push({n:c.n,t:(c.el.innerText||'').trim(),g:gi,i:groups[gi].length-1,l:lab.slice(0,20)});});
+window.__esvEp=groups;
+var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textContent)||document.title||'').trim().slice(0,120),items:out,buttons:btn});})()";
 
     /// <summary>Analyse le résultat de SeriesJs : garde le plus grand groupe de liens d'épisodes de même forme.</summary>
     public static (string Series, List<EpisodeItem> Items) ParseSeries(string json, string pageUrl)
@@ -174,11 +198,28 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
                 Title = e.GetProperty("t").GetString() ?? "",
                 Url = e.GetProperty("u").GetString() ?? ""
             }).ToList();
-            string host = Uri.TryCreate(pageUrl, UriKind.Absolute, out var pu) ? pu.Host : "";
             var groups = items.GroupBy(i => Pattern(i.Url)).OrderByDescending(g => g.Select(x => x.Number).Distinct().Count()).ToList();
             var best = groups.FirstOrDefault()?.ToList() ?? new();
-            if (best.Select(x => x.Number).Distinct().Count() < 3) return (title, new());
             string series = CleanTitle(title, pageUrl);
+            if (best.Select(x => x.Number).Distinct().Count() < 3 && doc.RootElement.TryGetProperty("buttons", out var btns))
+            {
+                // épisodes affichés en boutons (sans lien) : un élément par bouton, regroupés par liste (VF, VOSTFR…)
+                var bl = btns.EnumerateArray().Select(e => new EpisodeItem
+                {
+                    Number = e.GetProperty("n").GetDouble(),
+                    Title = e.GetProperty("t").GetString() ?? "",
+                    Url = pageUrl,
+                    Series = series,
+                    ClickRef = $"{e.GetProperty("g").GetInt32()}:{e.GetProperty("i").GetInt32()}",
+                    Group = (e.GetProperty("l").GetString() ?? "").Trim()
+                }).ToList();
+                var byGroup = bl.GroupBy(b => b.ClickRef.Split(':')[0]).Where(g => g.Count() >= 3).ToList();
+                if (byGroup.Count == 0) return (title, new());
+                var res = byGroup.SelectMany(g => g.GroupBy(x => x.Number).Select(x => x.First()).OrderBy(x => x.Number)).ToList();
+                foreach (var r in res) if (string.IsNullOrWhiteSpace(r.Group)) r.Group = "Liste " + (int.Parse(r.ClickRef.Split(':')[0]) + 1);
+                return (series, res);
+            }
+            if (best.Select(x => x.Number).Distinct().Count() < 3) return (title, new());
             var list = best.GroupBy(i => i.Number).Select(g => g.First()).OrderBy(i => i.Number).ToList();
             foreach (var i in list)
             {

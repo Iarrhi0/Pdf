@@ -24,4 +24,7 @@ public sealed class EpisodeItem
     public string Title { get; set; } = "";
     public string Url { get; set; } = "";
     public string Series { get; set; } = "";
+    /// <summary>Épisode sans lien (bouton) : « groupe:index » à cliquer sur la page.</summary>
+    public string ClickRef { get; set; } = "";
+    public string Group { get; set; } = "";
 }

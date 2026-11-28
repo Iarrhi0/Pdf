@@ -50,10 +50,13 @@ public sealed class EpisodesForm : ThemedForm
         StartPosition = FormStartPosition.CenterParent;
         Ui.StyleList(_list);
         _list.Columns.Add("N°", 80);
-        _list.Columns.Add("Titre", 330);
-        _list.Columns.Add("Adresse", 420);
+        _list.Columns.Add("Titre", 300);
+        _list.Columns.Add("Liste", 110);
+        _list.Columns.Add("Adresse", 340);
+        string first = eps.Count > 0 ? eps[0].Group : "";
         foreach (var e in eps)
-            _list.Items.Add(new ListViewItem(new[] { e.Number.ToString("g", CultureInfo.InvariantCulture), e.Title, e.Url }) { Checked = !current.HasValue || e.Number >= current.Value, Tag = e });
+            _list.Items.Add(new ListViewItem(new[] { e.Number.ToString("g", CultureInfo.InvariantCulture), e.Title, e.Group, e.ClickRef.Length > 0 ? "bouton sur la page" : e.Url })
+            { Checked = e.Group == first && (!current.HasValue || e.Number >= current.Value), Tag = e });
         _list.ItemChecked += (_, _) => { if (!_bulk) Count(); };
 
         decimal min = (decimal)eps.Min(e => e.Number), max = (decimal)eps.Max(e => e.Number);

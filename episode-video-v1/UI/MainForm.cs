@@ -51,6 +51,7 @@ public sealed class MainForm : ThemedForm
     private DateTime _lastBalloon = DateTime.MinValue;
     private string _lastClip = "";
     private (string Series, List<EpisodeItem> Items) _detected = ("", new());
+    private bool _autoSeries, _autoCapture;
 
     public MainForm()
     {
@@ -249,7 +250,12 @@ public sealed class MainForm : ThemedForm
             core.NavigationCompleted += (_, e) => BeginInvoke(new Action(async () =>
             {
                 _header.SetStatus(e.IsSuccess ? "Prêt • lance la vidéo : elle sera détectée" : "Erreur de page", e.IsSuccess ? Theme.Green : Theme.Red);
-                if (e.IsSuccess) { AddHistory(_browser.Source?.ToString()); await DetectSeriesAsync(); }
+                if (e.IsSuccess)
+                {
+                    AddHistory(_browser.Source?.ToString());
+                    if (_autoCapture) { _autoCapture = false; await Task.Delay(10000); DownloadCurrent(null); }
+                    await DetectSeriesAsync();
+                }
             }));
             await core.AddScriptToExecuteOnDocumentCreatedAsync(@"window.addEventListener('keydown',function(e){var k=(e.key||'').toLowerCase();if((e.ctrlKey&&['d','e','p','l','o',','].indexOf(k)>=0)||k==='f1'){e.preventDefault();try{window.chrome.webview.postMessage('esv-key:'+(e.ctrlKey?'c':'')+(e.shiftKey?'s':'')+':'+k);}catch(_){}}},true);");
             core.WebMessageReceived += (_, e) => { string m; try { m = e.TryGetWebMessageAsString(); } catch { return; } if (m.StartsWith("esv-key:")) BeginInvoke(new Action(() => WebKey(m[8..]))); };
@@ -265,7 +271,11 @@ public sealed class MainForm : ThemedForm
             _lastBytes = _downloads.TotalBytes;
             _timer.Start();
             if (_settings.WatchClipboard) { try { _lastClip = Clipboard.GetText(); } catch { } _clipTimer.Start(); }
-            if (string.IsNullOrWhiteSpace(_settings.HomeUrl)) Home(); else Navigate(_settings.HomeUrl);
+            string? testUrl = Environment.GetEnvironmentVariable("ESV_URL"); // tests automatiques
+            _autoSeries = Environment.GetEnvironmentVariable("ESV_AUTOSERIES") == "1";
+            _autoCapture = Environment.GetEnvironmentVariable("ESV_AUTOCAPTURE") == "1";
+            if (!string.IsNullOrEmpty(testUrl)) Navigate(testUrl);
+            else if (string.IsNullOrWhiteSpace(_settings.HomeUrl)) Home(); else Navigate(_settings.HomeUrl);
             _header.SetStatus($"Prêt • {_settings.Connections} connexions par vidéo • {AppSettings.QualityText(_settings.DefaultQuality)}", Theme.Green);
             StartupLogger.Log("INIT", "Prêt");
             string? open = Environment.GetEnvironmentVariable("ESV_OPEN");
@@ -394,9 +404,11 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         if (_downloads == null) return;
         string page = _browser.Source?.ToString() ?? "";
         if (!page.StartsWith("http")) { _header.SetStatus("Ouvre d'abord la page d'une vidéo", Theme.Orange); return; }
-        var media = chosen ?? MediaSniffer.Pick(_sniffer.Snapshot(), Quality);
+        var seen = _sniffer.Snapshot();
+        var media = chosen ?? MediaSniffer.Pick(seen, Quality);
         var (series, title, n) = PageInfo();
-        int added = _downloads.Add(new[] { (page, series, title, n, media) }, Quality);
+        var alternates = chosen != null ? new List<string>() : seen.Where(m => m.Url != media?.Url).Select(m => m.Url).ToList();
+        int added = _downloads.Add(new[] { (page, series, title, n, media, alternates, "") }, Quality);
         _header.SetStatus(added > 0 ? (media != null ? $"Ajouté • {media.Label}" : "Ajouté • la vidéo sera cherchée sur la page") : "Déjà dans la file", added > 0 ? Theme.Green : Theme.Orange);
     }
 
@@ -427,7 +439,9 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
             catch { }
         }
         if (_detected.Items.Count < 3) return;
-        ShowInfo($"Série détectée : {_detected.Series} — {_detected.Items.Count} épisodes", ("Choisir les épisodes", Theme.Violet, () => _ = AnalyzeAsync(false)),
+        if (_autoSeries) { _autoSeries = false; _ = AnalyzeAsync(true); }
+        var gnames = _detected.Items.Select(i => i.Group).Where(g => g.Length > 0).Distinct().ToList();
+        ShowInfo($"Série détectée : {_detected.Series} — {_detected.Items.Count(i => i.Group == _detected.Items[0].Group)} épisodes{(gnames.Count > 1 ? " (" + string.Join(" / ", gnames) + ")" : "")}", ("Choisir les épisodes", Theme.Violet, () => _ = AnalyzeAsync(false)),
                  ($"Tout télécharger ({AppSettings.QualityText(Quality)})", Theme.Green, () => _ = AnalyzeAsync(true)));
     }
 
@@ -444,14 +458,15 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         }
         double? cur = UrlTools.Episode(page);
         List<EpisodeItem> pick; int q = Quality; bool paused = _settings.StartPaused; string series = r.Series;
-        if (all) pick = r.Items;
+        string firstGroup = r.Items[0].Group;
+        if (all) pick = r.Items.Where(e => e.Group == firstGroup).ToList(); // 1re liste (ex. VF)
         else
         {
             using var f = new EpisodesForm(r.Series, r.Items, Quality, cur, _settings.StartPaused);
             if (f.ShowDialog(this) != DialogResult.OK || f.Selected.Count == 0) return;
             pick = f.Selected; q = f.Quality; paused = f.AddPaused; series = f.SeriesName;
         }
-        int added = _downloads.Add(pick.Select(e => (e.Url, series, $"Épisode {e.Number:g}", (double?)e.Number, (MediaInfo?)null)), q, paused);
+        int added = _downloads.Add(pick.Select(e => (e.Url, series, $"Épisode {e.Number:g}{(e.Group.Length > 0 && r.Items.Select(x => x.Group).Distinct().Count() > 1 ? " " + e.Group : "")}", (double?)e.Number, (MediaInfo?)null, new List<string>(), e.ClickRef)), q, paused);
         HideInfo();
         _header.SetStatus($"{added} épisode(s) ajouté(s) • {AppSettings.QualityText(q)}", Theme.Green);
     });

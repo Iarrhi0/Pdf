@@ -278,6 +278,28 @@ public static class HlsDownloader
     private sealed record Variant(string Uri, long Bandwidth, int Height, string Audio);
     private sealed record Segment(int Index, string Uri, string? KeyUri, byte[]? Iv, long Sequence);
 
+    /// <summary>Durée (secondes) de la variante choisie : sert à écarter les pubs et faux flux.</summary>
+    public static async Task<double> ProbeAsync(DownloadContext c, string url)
+    {
+        try
+        {
+            string text = await GetText(c, url);
+            string mediaUrl = url;
+            if (text.Contains("#EXT-X-STREAM-INF"))
+            {
+                var (variants, _) = ParseMaster(text, url);
+                if (variants.Count == 0) return 0;
+                mediaUrl = variants.OrderByDescending(v => v.Bandwidth).First().Uri;
+                text = await GetText(c, mediaUrl);
+            }
+            double total = 0;
+            foreach (var l in text.Split('\n'))
+                if (l.StartsWith("#EXTINF:") && double.TryParse(l[8..].Split(',')[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double d)) total += d;
+            return total;
+        }
+        catch { return 0; }
+    }
+
     public static async Task<string> RunAsync(DownloadContext c, string url, string targetNoExt, Tools tools, bool remux)
     {
         var job = c.Job;
@@ -347,6 +369,7 @@ public static class HlsDownloader
                         aes.Key = key;
                         data = aes.DecryptCbc(data, s.Iv ?? SeqIv(s.Sequence), PaddingMode.PKCS7);
                     }
+                    if (init == null) data = StripPrefix(data);
                     await File.WriteAllBytesAsync(file + ".tmp", data, c.Token);
                     File.Move(file + ".tmp", file, true);
                     Done();
@@ -484,6 +507,16 @@ public static class HlsDownloader
             }
         }
         return (segs, init);
+    }
+
+    /// <summary>Certains hébergeurs cachent les morceaux derrière une fausse image : on retrouve le début du flux MPEG-TS.</summary>
+    private static byte[] StripPrefix(byte[] d)
+    {
+        if (d.Length > 0 && d[0] == 0x47) return d;
+        int max = Math.Min(d.Length - 188 * 3, 65536);
+        for (int i = 1; i < max; i++)
+            if (d[i] == 0x47 && d[i + 188] == 0x47 && d[i + 376] == 0x47) return d[i..];
+        return d;
     }
 
     private static byte[] SeqIv(long seq)
