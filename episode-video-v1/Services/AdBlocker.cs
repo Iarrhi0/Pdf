@@ -81,7 +81,7 @@ public sealed class AdBlocker
     }
 
     // Masque les emplacements pub courants et retire les calques transparents qui détournent les clics
-    public const string CosmeticJs = @"(function(){try{
+    public const string CosmeticJs = @"(function(){try{if(window.top!==window)return;
 var css='ins.adsbygoogle,[id^=""google_ads""],[id*=""_ad_""],[class*=""ad-banner""],[class*=""adsbox""],[class*=""ads-container""],[class^=""ad_""],iframe[src*=""ads""],iframe[src*=""doubleclick""],.ad,.ads,.advert,.advertisement,.sponsored{display:none!important}';
 var st=document.createElement('style');st.textContent=css;(document.head||document.documentElement).appendChild(st);
 function sweep(){var vw=innerWidth,vh=innerHeight;document.querySelectorAll('body *').forEach(function(el){var s=getComputedStyle(el);

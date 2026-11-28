@@ -49,6 +49,31 @@ public sealed class DownloadContext
     }
 }
 
+/// <summary>
+/// Limite les connexions simultanées vers un même serveur, toutes vidéos confondues :
+/// trop de connexions font ralentir ou bloquer les hébergeurs (erreurs 429/503, vitesse qui tombe à 0).
+/// </summary>
+public static class HostGate
+{
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> Gates = new();
+    public static int PerHost { get; set; } = 12;
+
+    public static async Task<IDisposable> EnterAsync(string url, CancellationToken token)
+    {
+        string host = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : "?";
+        var sem = Gates.GetOrAdd(host, _ => new SemaphoreSlim(PerHost, PerHost));
+        await sem.WaitAsync(token);
+        return new Releaser(sem);
+    }
+
+    private sealed class Releaser : IDisposable
+    {
+        private SemaphoreSlim? _s;
+        public Releaser(SemaphoreSlim s) => _s = s;
+        public void Dispose() { Interlocked.Exchange(ref _s, null)?.Release(); }
+    }
+}
+
 public sealed class ProtectedMediaException : Exception
 {
     public ProtectedMediaException() : base("Vidéo protégée contre la copie (DRM) : téléchargement impossible.") { }
@@ -154,8 +179,10 @@ public static class SegmentedDownloader
                         try
                         {
                             await job.PauseGate.WaitAsync(token);
+                            using var slot = await HostGate.EnterAsync(url, token);
                             using var req = c.Request(url, pos, end);
                             using var res = await c.Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, token);
+                            if ((int)res.StatusCode is 429 or 503) { await Task.Delay(5000 * (fails + 1), token); fails++; continue; } // serveur saturé : on ralentit
                             if (res.StatusCode != HttpStatusCode.PartialContent) throw new HttpRequestException($"HTTP {(int)res.StatusCode}");
                             await using var input = await res.Content.ReadAsStreamAsync(token);
                             byte[] buf = new byte[65536];
@@ -418,8 +445,17 @@ public static class HlsDownloader
         if (tools.Ffmpeg != null && (audio != null || (isTs && remux)))
         {
             string outMp4 = targetNoExt + ".mp4";
-            await tools.RunFfmpegAsync(video, audio, outMp4, c.Token);
-            return outMp4;
+            try
+            {
+                await tools.RunFfmpegAsync(video, audio, outMp4, c.Token);
+                return outMp4;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException && audio == null)
+            {
+                // conversion impossible : on garde la vidéo telle quelle plutôt que de tout perdre
+                StartupLogger.Log("FFMPEG", ex.Message);
+                try { if (File.Exists(outMp4)) File.Delete(outMp4); } catch { }
+            }
         }
         string final = targetNoExt + (isTs ? ".ts" : ".mp4");
         File.Move(video, final, true);
@@ -544,10 +580,12 @@ public static class HlsDownloader
 
     private static async Task<byte[]> GetBytes(DownloadContext c, string url)
     {
+        using var slot = await HostGate.EnterAsync(url, c.Token);
         using var req = c.Request(url);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(c.Token);
         timeout.CancelAfter(TimeSpan.FromSeconds(60));
         using var res = await c.Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        if ((int)res.StatusCode is 429 or 503) { await Task.Delay(4000, c.Token); throw new HttpRequestException($"HTTP {(int)res.StatusCode} (serveur saturé)"); }
         if (!res.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)res.StatusCode}");
         await using var input = await res.Content.ReadAsStreamAsync(timeout.Token);
         using var ms = new MemoryStream();

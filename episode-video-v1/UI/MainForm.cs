@@ -262,7 +262,7 @@ public sealed class MainForm : ThemedForm
 
             _header.SetStatus("Préparation du moteur…", Theme.Orange);
             _resolver = new EpisodeResolver(this, _env, 2);
-            await _resolver.InitializeAsync();
+            await _resolver.InitializeAsync(_settings.BlockAds ? _ads : null);
             string ua = core.Settings.UserAgent;
             _downloads = new DownloadManager(_settings, _resolver, _tools, CookiesFor, ua);
             _downloads.Changed += () => { if (_closing || _refreshPending || !IsHandleCreated) return; _refreshPending = true; BeginInvoke(new Action(() => { _refreshPending = false; Refresh2(); })); };

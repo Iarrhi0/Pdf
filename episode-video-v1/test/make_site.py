@@ -1,28 +1,42 @@
-# Site de test : épisodes en boutons (VF / VOSTFR), lecteur en iframe, pub HLS courte, morceaux cachés derrière une fausse image PNG
-import os, sys
-root = sys.argv[1]; os.makedirs(root, exist_ok=True)
-def seg(n):
-    pkt = bytearray(os.urandom(188)); pkt[0] = 0x47
-    data = bytearray()
-    for _ in range(n): p = bytearray(os.urandom(188)); p[0] = 0x47; data += p
-    return bytes(b'\x89PNG\r\n\x1a\n' + os.urandom(120)) + bytes(data)   # fausse image devant le flux
-def playlist(folder, count, dur, packets):
+# Site de test réaliste : épisodes en boutons (VF / VOSTFR), lecteur sur un autre domaine (port 8766)
+# qui exige un VRAI clic, pub HLS courte, morceaux cachés derrière une fausse image PNG, vraie vidéo H.264/AAC si ffmpeg fourni.
+import os, sys, subprocess, shutil
+root = sys.argv[1]; ffmpeg = sys.argv[2] if len(sys.argv) > 2 else ''
+os.makedirs(root, exist_ok=True)
+PNG = b'\x89PNG\r\n\x1a\n' + bytes(120)
+def fake(folder, count, dur, packets):
     os.makedirs(os.path.join(root, folder), exist_ok=True)
     lines = ['#EXTM3U', '#EXT-X-TARGETDURATION:4', '#EXT-X-MEDIA-SEQUENCE:0']
     for i in range(count):
-        open(os.path.join(root, folder, f's{i}.png'), 'wb').write(seg(packets)); lines += [f'#EXTINF:{dur},', f's{i}.png']
+        data = bytearray()
+        for _ in range(packets): p = bytearray(os.urandom(188)); p[0] = 0x47; data += p
+        open(os.path.join(root, folder, f's{i}.png'), 'wb').write(PNG + bytes(data)); lines += [f'#EXTINF:{dur},', f's{i}.png']
     lines.append('#EXT-X-ENDLIST'); open(os.path.join(root, folder, 'index.m3u8'), 'w').write('\n'.join(lines))
-playlist('ad', 1, 2.0, 1)                       # pub : 2 s, minuscule
-for ep in range(1, 5): 
-    playlist(f'ep{ep}', 15, 4.0, 400)           # vrais épisodes : 60 s
+def real(folder, seconds):
+    d = os.path.join(root, folder); os.makedirs(d, exist_ok=True)
+    subprocess.run([ffmpeg, '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', f'testsrc=size=640x360:rate=25:duration={seconds}', '-f', 'lavfi', '-i', f'sine=frequency=440:duration={seconds}',
+                    '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-f', 'hls', '-hls_time', '4', '-hls_playlist_type', 'vod', '-hls_segment_filename', os.path.join(d, 'r%d.ts'), os.path.join(d, 'index.m3u8')], check=True)
+    txt = open(os.path.join(d, 'index.m3u8')).read()
+    for f in os.listdir(d):
+        if f.endswith('.ts'):
+            data = open(os.path.join(d, f), 'rb').read(); os.remove(os.path.join(d, f))
+            open(os.path.join(d, f[:-3] + '.png'), 'wb').write(PNG + data)
+    open(os.path.join(d, 'index.m3u8'), 'w').write(txt.replace('.ts', '.png'))
+fake('ad', 1, 2.0, 1)
+for ep in range(1, 4):
+    if ffmpeg: real(f'ep{ep}', 60)
+    else: fake(f'ep{ep}', 15, 4.0, 400)
     open(os.path.join(root, f'ep{ep}', 'master.m3u8'), 'w').write('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360\nindex.m3u8\n')
-open(os.path.join(root, 'player.html'), 'w', encoding='utf-8').write('''<!doctype html><html><body style="background:#000;color:#fff">lecteur
-<script>var ep=new URLSearchParams(location.search).get('ep')||'1';fetch('/ad/index.m3u8');
-document.addEventListener('click',function(){});setTimeout(function(){fetch('/ep'+ep+'/master.m3u8').then(r=>r.text()).then(t=>fetch('/ep'+ep+'/index.m3u8'));},800);</script></body></html>''')
-btns = lambda: ''.join(f'<div class="row"><span class="ic">▶</span><div class="name">Episode {i}</div></div>' for i in range(1, 5))
+# lecteur (autre origine) : ne démarre que sur un clic réel (isTrusted)
+open(os.path.join(root, 'player.html'), 'w', encoding='utf-8').write('''<!doctype html><html><body style="margin:0;background:#000;color:#fff;height:100vh">
+<div id="ov" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:60px;cursor:pointer">&#9654;</div>
+<script>var ep=new URLSearchParams(location.search).get('ep')||'1';var B='http://127.0.0.1:8765';fetch(B+'/ad/index.m3u8');
+document.getElementById('ov').addEventListener('click',function(e){if(!e.isTrusted)return;this.remove();fetch(B+'/ep'+ep+'/master.m3u8').then(function(){return fetch(B+'/ep'+ep+'/index.m3u8');});});</script></body></html>''')
+rows = lambda: ''.join(f'<div class="row"><span>&#9654;</span><div class="name">Episode {i}</div></div>' for i in range(1, 4))
 open(os.path.join(root, 'index.html'), 'w', encoding='utf-8').write(f'''<!doctype html><html><head><meta charset="utf-8"><title>Les Testons - Saison 1 en Streaming VF et VOSTFR</title></head>
 <body style="font-family:sans-serif;background:#111;color:#eee"><h1>Les Testons - Saison 1</h1><div id="pl" style="width:640px;height:360px;background:#000"></div>
-<div style="display:flex;gap:20px"><div><div class="hd">VF</div><div class="list">{btns()}</div></div><div><div class="hd">VOSTFR</div><div class="list">{btns()}</div></div></div>
-<script>fetch('/ad/index.m3u8');document.querySelectorAll('.row').forEach(function(r,idx){{r.style.cursor='pointer';r.addEventListener('click',function(){{var n=r.querySelector('.name').textContent.replace(/\\D/g,'');
-document.getElementById('pl').innerHTML='<iframe src="/player.html?ep='+n+'" width=640 height=360></iframe>';}});}});</script></body></html>''')
+<div style="display:flex;gap:20px"><div><div>VF</div><div class="list">{rows()}</div></div><div><div>VOSTFR</div><div class="list">{rows()}</div></div></div>
+<script>fetch('/ad/index.m3u8');var popped=false;document.addEventListener('click',function(){{if(!popped){{popped=true;window.open('http://pub-popup.test/');}}}},true);
+document.querySelectorAll('.row').forEach(function(r){{r.addEventListener('click',function(e){{if(!e.isTrusted)return;var n=r.querySelector('.name').textContent.replace(/\\D/g,'');
+document.getElementById('pl').innerHTML='<iframe src="http://127.0.0.1:8766/player.html?ep='+n+'" width=640 height=360></iframe>';}});}});</script></body></html>''')
 print('ok')

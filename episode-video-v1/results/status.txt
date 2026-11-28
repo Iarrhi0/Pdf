@@ -1,8 +1,0 @@
-﻿installeur code=0
-serie vivant=True
-capture vivant=True
-fichier : 127.0.0.1 8765 player.html ep=2\127.0.0.1 8765 player.html ep=2.ts = 1128000 octets
-fichier : Les Testons - Saison 1\Les Testons - Saison 1 - Épisode 1 VF.ts = 1128000 octets
-fichier : Les Testons - Saison 1\Les Testons - Saison 1 - Épisode 2 VF.ts = 1128000 octets
-fichier : Les Testons - Saison 1\Les Testons - Saison 1 - Épisode 3 VF.ts = 1128000 octets
-fichier : Les Testons - Saison 1\Les Testons - Saison 1 - Épisode 4 VF.ts = 1128000 octets

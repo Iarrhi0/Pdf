@@ -31,6 +31,26 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
         public WebView2 View = null!;
         public MediaSniffer Sniffer = new();
         public readonly List<CoreWebView2Frame> Frames = new();
+        public string AllowedHost = "";
+    }
+
+    private const string PlayerRectJs = @"(function(){var best=null,a=0;document.querySelectorAll('iframe,video').forEach(function(e){var r=e.getBoundingClientRect();var s=r.width*r.height;if(s>a&&r.width>200&&r.height>120){a=s;best=e;}});
+if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2});})()";
+
+    /// <summary>Vrai clic souris (comme un humain) : les lecteurs qui refusent les clics simulés démarrent quand même.</summary>
+    private static async Task TrustedClick(CoreWebView2 core, string rectJson)
+    {
+        try
+        {
+            string inner = JsonSerializer.Deserialize<string>(rectJson) ?? "";
+            if (inner.Length == 0) return;
+            using var d = JsonDocument.Parse(inner);
+            string x = d.RootElement.GetProperty("x").GetDouble().ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            string y = d.RootElement.GetProperty("y").GetDouble().ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            foreach (var t in new[] { "mouseMoved", "mousePressed", "mouseReleased" })
+                await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", $"{{\"type\":\"{t}\",\"x\":{x},\"y\":{y},\"button\":\"left\",\"clickCount\":1}}");
+        }
+        catch { }
     }
 
     private readonly Control _ui;
@@ -47,7 +67,7 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
         _free = new SemaphoreSlim(_count, _count);
     }
 
-    public async Task InitializeAsync()
+    public async Task InitializeAsync(AdBlocker? ads = null)
     {
         _host = new HiddenHost
         {
@@ -62,10 +82,19 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
             await slot.View.EnsureCoreWebView2Async(_env);
             var core = slot.View.CoreWebView2;
             core.IsMuted = true;
-            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.AreDevToolsEnabled = true; // nécessaire aux vrais clics (protocole DevTools)
             core.Settings.AreDefaultScriptDialogsEnabled = false;
             core.NewWindowRequested += (_, e) => e.Handled = true;
             slot.Sniffer.Attach(core);
+            if (ads != null) ads.Attach(core, _env);
+            var sl = slot;
+            core.NavigationStarting += (_, e) =>
+            {
+                // une pub qui tente d'emmener la page ailleurs : refusé
+                if (sl.AllowedHost.Length == 0 || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) || !u.Scheme.StartsWith("http")) return;
+                string h = u.Host.Replace("www.", "");
+                if (!h.EndsWith(sl.AllowedHost, StringComparison.OrdinalIgnoreCase) && !sl.AllowedHost.EndsWith(h, StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
+            };
             core.NavigationCompleted += async (_, _) => { try { await core.ExecuteScriptAsync(AutoPlayJs); } catch { } };
             core.FrameCreated += (_, e) => Hook(slot, e.Frame);
             _slots.Add(slot);
@@ -90,7 +119,8 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
         {
             slot = await Ui(() => Task.FromResult(_available.Dequeue()));
             var s = slot;
-            await Ui(() => { s.Sniffer.Reset(url); lock (s.Frames) s.Frames.Clear(); s.View.CoreWebView2.Navigate(url); return Task.FromResult(0); });
+            await Ui(() => { s.AllowedHost = ""; s.Sniffer.Reset(url); lock (s.Frames) s.Frames.Clear(); s.View.CoreWebView2.Navigate(url); return Task.FromResult(0); });
+            s.AllowedHost = new Uri(url).Host.Replace("www.", "");
             if (clickRef.Length > 0)
             {
                 // épisode sans lien : on attend la page, on retrouve le bouton « Épisode N » et on clique dessus
@@ -101,17 +131,27 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
                     await Task.Delay(1500, token);
                     string res = await Ui(async () =>
                     {
-                        try { return await s.View.CoreWebView2.ExecuteScriptAsync(SeriesJs + $";(function(){{var g=(window.__esvEp||[])[{int.Parse(parts[0])}];if(!g||!g[{int.Parse(parts[1])}])return 'no';var el=g[{int.Parse(parts[1])}];el.scrollIntoView();el.click();var p=el.parentElement;if(p&&p.onclick)p.click();return 'ok';}})()"); }
+                        try
+                        {
+                            await s.View.CoreWebView2.ExecuteScriptAsync(SeriesJs);
+                            string rect = await s.View.CoreWebView2.ExecuteScriptAsync($"(function(){{var g=(window.__esvEp||[])[{int.Parse(parts[0])}];if(!g||!g[{int.Parse(parts[1])}])return '';var el=g[{int.Parse(parts[1])}];el.scrollIntoView({{block:'center'}});var r=el.getBoundingClientRect();return JSON.stringify({{x:r.left+r.width/2,y:r.top+r.height/2}});}})()");
+                            if (rect.Length < 5) return "no";
+                            s.Sniffer.Reset(url); // ignore ce qui a été vu avant le clic (pubs)
+                            await TrustedClick(s.View.CoreWebView2, rect);
+                            return "ok";
+                        }
                         catch { return "no"; }
                     });
-                    if (res.Contains("ok")) { clicked = true; s.Sniffer.Reset(url); } // ignore ce qui a été vu avant le clic (pubs)
+                    if (res.Contains("ok")) clicked = true;
                 }
                 if (!clicked) return new List<MediaInfo>();
             }
             var start = DateTime.Now;
             DateTime? firstFound = null;
-            while ((DateTime.Now - start).TotalSeconds < 35)
+            int round = 0;
+            while ((DateTime.Now - start).TotalSeconds < 45)
             {
+                round++;
                 await Task.Delay(2000, token);
                 var found = s.Sniffer.Snapshot();
                 if (found.Count > 0)
@@ -120,10 +160,12 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
                     bool good = found.Any(m => m.Kind == MediaKind.Hls || m.Kind == MediaKind.Dash || m.Size > 5_000_000);
                     if (good && (DateTime.Now - firstFound.Value).TotalSeconds >= 3) break; // laisse le temps aux autres qualités
                 }
-                // relance le lecteur dans la page et dans chaque iframe
+                // relance le lecteur dans la page et dans chaque iframe ; vrai clic sur le lecteur de temps en temps
+                bool clickPlayer = found.Count == 0 && (round == 1 || round % 3 == 0);
                 await Ui(async () =>
                 {
                     try { await s.View.CoreWebView2.ExecuteScriptAsync(AutoPlayJs); } catch { }
+                    if (clickPlayer) { try { await TrustedClick(s.View.CoreWebView2, await s.View.CoreWebView2.ExecuteScriptAsync(PlayerRectJs)); } catch { } }
                     List<CoreWebView2Frame> frames;
                     lock (s.Frames) frames = s.Frames.ToList();
                     foreach (var f in frames) { try { if (f.IsDestroyed() == 0) await f.ExecuteScriptAsync(AutoPlayJs); } catch { } }
@@ -137,7 +179,7 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
             if (slot != null)
             {
                 var s = slot;
-                try { await Ui(() => { s.View.CoreWebView2.Navigate("about:blank"); _available.Enqueue(s); return Task.FromResult(0); }); }
+                try { await Ui(() => { s.AllowedHost = ""; s.View.CoreWebView2.Navigate("about:blank"); _available.Enqueue(s); return Task.FromResult(0); }); }
                 catch { }
             }
             _free.Release();

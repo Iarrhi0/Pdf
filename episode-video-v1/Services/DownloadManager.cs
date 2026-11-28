@@ -61,6 +61,7 @@ public sealed class DownloadManager : IDisposable
     {
         _settings.Normalize();
         Limiter.BytesPerSecond = (long)_settings.SpeedLimitKBps * 1024;
+        HostGate.PerHost = _settings.ConnectionsPerHost;
         Notify(true);
     }
 
