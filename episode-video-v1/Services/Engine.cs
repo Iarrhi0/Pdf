@@ -437,6 +437,10 @@ public static class HlsDownloader
                 string res = Attr(l, "RESOLUTION");
                 if (res.Contains('x')) int.TryParse(res[(res.IndexOf('x') + 1)..], out h);
                 if (h == 0) h = UrlTools.QualityIn(lines[j]);
+                string codecs = Attr(l, "CODECS").ToLowerInvariant();
+                bool audioOnly = codecs.Length > 0 && !codecs.Contains("avc") && !codecs.Contains("hvc") && !codecs.Contains("hev") && !codecs.Contains("vp0") && !codecs.Contains("vp9") && !codecs.Contains("av01");
+                if (audioOnly) continue; // variante « son seul »
+                if (h == 0 && bw > 0) h = bw < 450_000 ? 240 : bw < 1_000_000 ? 360 : bw < 1_800_000 ? 480 : bw < 4_000_000 ? 720 : 1080; // estimation
                 list.Add(new Variant(Resolve(baseUrl, lines[j]), bw, h, Attr(l, "AUDIO")));
                 i = j;
             }

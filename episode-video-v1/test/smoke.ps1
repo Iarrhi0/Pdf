@@ -9,7 +9,7 @@ $log += "installeur code=$($p.ExitCode) exe=$(Test-Path $exe)"
 $data="$env:LOCALAPPDATA\EpisodeSearchVideo"
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 # 1) téléchargements réels : flux HLS Apple (test public) + MP4 libre (Big Buck Bunny)
-$env:ESV_ADD = "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8|https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4"
+$env:ESV_ADD = "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8|https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_30MB.mp4"
 $p = Start-Process $exe -WorkingDirectory $inst -PassThru
 Start-Sleep 25; Shot "$Res\1-main-downloading.png"
 Start-Sleep 70; Shot "$Res\2-main-after.png"

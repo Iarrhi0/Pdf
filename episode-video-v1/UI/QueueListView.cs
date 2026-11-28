@@ -34,6 +34,7 @@ public sealed class QueueListView : ListView
         DrawSubItem += OnDrawSubItem;
         DrawItem += (_, e) => { };
         Resize += (_, _) => FitColumns();
+        ClientSizeChanged += (_, _) => FitColumns();
     }
 
     public IReadOnlyList<DownloadJob> Items2 => _items;
@@ -78,7 +79,7 @@ public sealed class QueueListView : ListView
     {
         if (Columns.Count < 5) return;
         int fixedW = Columns[0].Width + Columns[2].Width + Columns[3].Width + Columns[4].Width;
-        int w = ClientSize.Width - fixedW - SystemInformation.VerticalScrollBarWidth - 2;
+        int w = ClientSize.Width - fixedW - 1;
         Columns[1].Width = Math.Max(120, w);
     }
 
