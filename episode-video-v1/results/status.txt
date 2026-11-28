@@ -1,0 +1,6 @@
+installeur code=0 exe=True
+main vivant=True
+fichier : Test - Vidéo de test 1.ts 1.3 Mo
+settings vivant=True
+catalog vivant=True
+desinstalle=True
