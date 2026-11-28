@@ -385,7 +385,7 @@ try{window.chrome.webview.postMessage('csp-key:'+(e.ctrlKey?'c':'')+(e.shiftKey?
                 {
                     switch (open)
                     {
-                        case "library": OpenLibrary(false); break;
+                        case "library": OpenLibrary(false, false); break;
                         case "follow": OpenLibrary(true); break;
                         case "settings": OpenSettings(); break;
                         case "sources": using (var sf = new SourcesForm(_settings)) sf.ShowDialog(this); break;
@@ -915,9 +915,9 @@ body{margin:0;font-family:'Segoe UI',sans-serif;background:radial-gradient(circl
         if (_libBtn.Text != text) { _libBtn.Text = text; _libBtn.AccentColor = n > 0 ? Theme.Green : Theme.Surface3; }
     }
 
-    private void OpenLibrary(bool followed)
+    private void OpenLibrary(bool followed, bool autoSwitch = true)
     {
-        using var f = new LibraryForm(_library, _follow, _settings, followed || _library.PendingCount() > 0);
+        using var f = new LibraryForm(_library, _follow, _settings, followed || (autoSwitch && _library.PendingCount() > 0));
         f.ShowDialog(this);
         UpdateLibraryBadge();
         if (!string.IsNullOrWhiteSpace(f.NavigateUrl)) Navigate(f.NavigateUrl);

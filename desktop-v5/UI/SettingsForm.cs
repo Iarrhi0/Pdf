@@ -29,7 +29,7 @@ public sealed class SettingsForm : ThemedForm
     {
         _s = settings;
         Text = "Paramètres — Chapter Search PDF";
-        Size = new Size(720, 760);
+        Size = new Size(820, 780);
         MinimumSize = new Size(640, 560);
         StartPosition = FormStartPosition.CenterParent;
         MaximizeBox = false;
@@ -53,7 +53,7 @@ public sealed class SettingsForm : ThemedForm
         _retry = Ui.Number(0, 5, _s.AutoRetry);
         _minPages = Ui.Number(1, 20, _s.MinValidPages);
         _folder.Text = _s.DownloadFolder;
-        _folder.Width = 380;
+        _folder.Width = 360;
         _template.Text = _s.FileNameTemplate;
         _template.Width = 280;
         _home.Text = _s.HomeUrl;

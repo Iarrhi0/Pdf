@@ -138,7 +138,7 @@ public sealed class SearchForm : ThemedForm
             _items = await _service.SearchAsync(q, selected, _cts.Token);
             _results.BeginUpdate();
             foreach (var r in _items)
-                _results.Items.Add(new ListViewItem(new[] { r.Source, r.Title, r.Score.ToString("0.00", CultureInfo.InvariantCulture), r.Url }) { ForeColor = r.Score >= 0.8 ? Theme.Text : Theme.Muted });
+                _results.Items.Add(new ListViewItem(new[] { r.Source, r.Title, r.Score.ToString("0", CultureInfo.InvariantCulture), r.Url }) { ForeColor = r.Score >= 100 ? Theme.Text : Theme.Muted });
             _results.EndUpdate();
             if (_results.Items.Count > 0) _results.Items[0].Selected = true;
             _status.Text = $"{_items.Count} résultat(s) en {sw.Elapsed.TotalSeconds:0.0} s • double-clic pour ouvrir";

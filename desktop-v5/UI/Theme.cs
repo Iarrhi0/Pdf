@@ -385,6 +385,15 @@ public static class Ui
     public static Label Label(string text, Font? font = null, Color? color = null, DockStyle dock = DockStyle.None)
         => new() { Text = text, Font = font ?? Theme.Body, ForeColor = color ?? Theme.Text, AutoSize = dock == DockStyle.None, Dock = dock, BackColor = Color.Transparent };
 
+    private static void FillLastColumn(ListView l)
+    {
+        if (l.View != View.Details || l.Columns.Count == 0) return;
+        int others = 0;
+        for (int i = 0; i < l.Columns.Count - 1; i++) others += l.Columns[i].Width;
+        int w = l.ClientSize.Width - others;
+        if (w > 60) l.Columns[l.Columns.Count - 1].Width = w;
+    }
+
     public static TextBox TextBox(string text = "")
         => new() { Text = text, BackColor = Theme.Surface2, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Body };
 
@@ -401,8 +410,23 @@ public static class Ui
         return c;
     }
 
-    public static void StyleList(ListView l)
+    public static void StyleList(ListView l, bool darkHeader = true)
     {
+        if (darkHeader)
+        {
+            l.OwnerDraw = true;
+            l.DrawColumnHeader += (_, e) =>
+            {
+                using (var b = new SolidBrush(Theme.Surface2)) e.Graphics.FillRectangle(b, e.Bounds);
+                using (var p = new Pen(Theme.Border)) e.Graphics.DrawLine(p, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+                var r = new Rectangle(e.Bounds.X + 6, e.Bounds.Y, e.Bounds.Width - 8, e.Bounds.Height);
+                TextRenderer.DrawText(e.Graphics, e.Header?.Text, Theme.Small, r, Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            };
+            l.DrawItem += (_, e) => e.DrawDefault = true;
+            l.DrawSubItem += (_, e) => e.DrawDefault = true;
+            // remplit la zone d'en-tête à droite de la dernière colonne
+            l.Resize += (_, _) => FillLastColumn(l);
+        }
         l.BackColor = Theme.Surface;
         l.ForeColor = Theme.Text;
         l.BorderStyle = BorderStyle.None;

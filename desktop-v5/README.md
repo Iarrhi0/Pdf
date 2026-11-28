@@ -2,11 +2,17 @@
 
 Navigateur + analyseur de séries + file de téléchargement → PDF.
 
-## Lancer
-1. Dézipper `Chapter-Search-PDF-V5-x64.zip`.
-2. Double-cliquer `ChapterSearchPdfV5.exe`.
-   Prérequis Windows : **.NET Desktop Runtime 8 (x64)** et **WebView2 Runtime** (déjà présents si la V4 marchait).
-   Connexions/cookies de la V4 conservés. La file V4 est importée au premier lancement.
+## Installer
+Lancer `Chapter-Search-PDF-V5-Setup.exe` (pas besoin d'administrateur) : menu Démarrer, raccourci Bureau, désinstallation via Paramètres Windows.
+L'installeur vérifie **.NET Desktop Runtime 8 (x64)** et **WebView2** et propose le téléchargement Microsoft s'ils manquent.
+Connexions/cookies de la V4 conservés. La file V4 est importée au premier lancement.
+
+## Bibliothèque et suivi (Ctrl+B)
+- Bibliothèque : séries avec couverture, chapitres, lu / non lu, « Prochain non lu », recherche, filtres, suppression.
+- Suivi : bouton « Suivre » sur la page d'une série (ou case « Suivre » dans l'analyse). Vérification auto toutes les N heures,
+  notification des nouveaux chapitres, téléchargement en un clic ou automatique par série.
+- Sources de recherche : ajouter / modifier / désactiver, mise à jour depuis une liste en ligne (Paramètres → Gérer les sources).
+- Format du fichier : PDF par défaut, CBZ ou EPUB en option (Paramètres → Qualité).
 
 ## Nouveautés V5
 - Interface sombre moderne, logo, barre de titre sombre, en-tête avec état.

@@ -14,7 +14,7 @@ public sealed class QueueListView : ListView
 
     public QueueListView()
     {
-        Ui.StyleList(this);
+        Ui.StyleList(this, darkHeader: false);
         OwnerDraw = true;
         VirtualMode = true;
         MultiSelect = true;
