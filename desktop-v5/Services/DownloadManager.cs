@@ -24,6 +24,7 @@ public sealed class DownloadManager : IDisposable
 {
     private readonly RendererPool _renderers;
     private readonly AppSettings _settings;
+    private readonly LibraryStore? _library;
     private readonly object _gate = new();
     private readonly List<DownloadJob> _jobs = new();
     private readonly ConcurrentDictionary<int, Task> _active = new();
@@ -49,10 +50,11 @@ public sealed class DownloadManager : IDisposable
     /// <summary>La file vient de se vider (nombre de chapitres enregistrés, nombre d'erreurs).</summary>
     public event Action<int, int>? QueueDrained;
 
-    public DownloadManager(RendererPool renderers, AppSettings settings)
+    public DownloadManager(RendererPool renderers, AppSettings settings, LibraryStore? library = null)
     {
         _renderers = renderers;
         _settings = settings;
+        _library = library;
         var handler = new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
@@ -115,6 +117,7 @@ public sealed class DownloadManager : IDisposable
                     Title = string.IsNullOrWhiteSpace(c.Title) ? $"Chapitre {c.Number.ToString("g", CultureInfo.InvariantCulture)}" : c.Title,
                     Number = c.Number,
                     Url = uri.AbsoluteUri,
+                    SeriesUrl = c.SeriesUrl ?? "",
                     State = paused ? JobState.Paused : JobState.Queued,
                     ResumeState = JobState.Queued,
                     Phase = paused ? "En pause" : "En attente",
@@ -355,9 +358,11 @@ public sealed class DownloadManager : IDisposable
                 throw new InvalidDataException($"Chapitre rejeté : {valid}/{job.Pages} vraie(s) page(s), {skipped} ignorée(s)");
 
             await job.PauseGate.WaitAsync(token);
-            Set(job, generation, JobState.Pdf, $"Création du PDF • {valid} pages");
+            SaveCoverIfMissing(job.Series, cache);
+            string fmt = _settings.Format switch { OutputFormat.Cbz => "CBZ", OutputFormat.Epub => "EPUB", _ => "PDF" };
+            Set(job, generation, JobState.Pdf, $"Création du {fmt} • {valid} pages");
             temp = target + ".part";
-            BuildPdf(cache, temp, $"{job.Series} - {job.Title}", token);
+            BuildOutput(cache, temp, job, token);
             EnsureGeneration(job, generation);
             File.Move(temp, target, true);
             temp = null;
@@ -369,6 +374,7 @@ public sealed class DownloadManager : IDisposable
             job.Error = skipped > 0 ? $"{skipped} page(s) ignorée(s)" : "";
             Set(job, generation, JobState.Saved, skipped > 0 ? $"Terminé • {valid}/{job.Pages} pages" : $"Terminé • {valid} pages");
             Interlocked.Increment(ref _savedSinceDrain);
+            try { _library?.RecordDownloaded(job.Series, job.Number, job.SeriesUrl); } catch { }
             try { JobSaved?.Invoke(job); } catch { }
         }
         catch (OperationCanceledException)
@@ -566,19 +572,59 @@ public sealed class DownloadManager : IDisposable
         catch { return 0; }
     }
 
-    private static void BuildPdf(string cache, string temp, string title, CancellationToken token)
+    private static List<ComicWriters.Page> CachedPages(string cache)
     {
-        var files = Directory.GetFiles(cache, "*.jpg").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal).ToList();
-        using var pdf = new StreamingPdfWriter(temp, title);
-        foreach (var f in files)
+        var pages = new List<ComicWriters.Page>();
+        foreach (var f in Directory.GetFiles(cache, "*.jpg").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal))
         {
-            token.ThrowIfCancellationRequested();
             string name = Path.GetFileNameWithoutExtension(f);
+            if (name.Length < 8) continue;
             var dims = name.Substring(5).Split('x');
             if (dims.Length != 2 || !int.TryParse(dims[0], out int w) || !int.TryParse(dims[1], out int h)) continue;
-            pdf.AddJpeg(File.ReadAllBytes(f), w, h);
+            pages.Add(new ComicWriters.Page(f, w, h));
         }
-        pdf.Complete();
+        return pages;
+    }
+
+    private void BuildOutput(string cache, string temp, DownloadJob job, CancellationToken token)
+    {
+        var pages = CachedPages(cache);
+        switch (_settings.Format)
+        {
+            case OutputFormat.Cbz:
+                ComicWriters.WriteCbz(pages, temp, job.Series, job.Title, job.Number);
+                break;
+            case OutputFormat.Epub:
+                ComicWriters.WriteEpub(pages, temp, job.Series, job.Title);
+                break;
+            default:
+                using (var pdf = new StreamingPdfWriter(temp, $"{job.Series} - {job.Title}"))
+                {
+                    foreach (var p in pages)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        pdf.AddJpeg(File.ReadAllBytes(p.File), p.Width, p.Height);
+                    }
+                    pdf.Complete();
+                }
+                break;
+        }
+    }
+
+    /// <summary>Couverture de la bibliothèque : 1re page du premier chapitre reçu.</summary>
+    private static void SaveCoverIfMissing(string series, string cache)
+    {
+        try
+        {
+            string cover = LibraryStore.CoverPath(series);
+            if (File.Exists(cover)) return;
+            var first = CachedPages(cache).FirstOrDefault();
+            if (first == null) return;
+            var small = ImageCodec.ToJpeg(File.ReadAllBytes(first.File), 82, 240);
+            Directory.CreateDirectory(Path.GetDirectoryName(cover)!);
+            File.WriteAllBytes(cover, small.Bytes);
+        }
+        catch (Exception ex) { StartupLogger.Log("COVER", ex); }
     }
 
     private static void TryDeleteDirectory(string dir)
@@ -675,7 +721,8 @@ public sealed class DownloadManager : IDisposable
                            .Replace("{numero}", number, StringComparison.OrdinalIgnoreCase)
                            .Replace("{date}", DateTime.Now.ToString("yyyy-MM-dd"), StringComparison.OrdinalIgnoreCase);
         name = Sanitize(name);
-        return Path.Combine(folder, name + ".pdf");
+        string ext = _settings.Format switch { OutputFormat.Cbz => ".cbz", OutputFormat.Epub => ".epub", _ => ".pdf" };
+        return Path.Combine(folder, name + ext);
     }
 
     private void NotifyThrottled()
@@ -706,7 +753,7 @@ public sealed class DownloadManager : IDisposable
             {
                 jobs = _jobs.Where(j => j.State != JobState.Removed).Select(j => (object)new
                 {
-                    j.Id, j.Series, j.SeriesGuessed, j.Title, j.Number, j.Url,
+                    j.Id, j.Series, j.SeriesGuessed, j.Title, j.Number, j.Url, j.SeriesUrl,
                     State = (j.State == JobState.Paused ? JobState.Paused : j.State).ToString(),
                     j.Phase, j.Error, j.Page, j.Pages, j.ValidPages, j.SkippedPages, j.Target, j.AddedAt, j.Order, j.BytesDownloaded
                 }).ToList();
@@ -745,6 +792,7 @@ public sealed class DownloadManager : IDisposable
                     Title = Str(e, "Title", "Chapitre"),
                     Number = e.TryGetProperty("Number", out var num) && num.ValueKind == JsonValueKind.Number && num.TryGetDouble(out double d) ? d : null,
                     Url = Str(e, "Url", ""),
+                    SeriesUrl = Str(e, "SeriesUrl", ""),
                     State = state,
                     ResumeState = JobState.Queued,
                     Phase = state.Label(),

@@ -12,6 +12,7 @@ public sealed class DownloadJob
     public string Title { get; set; } = "Chapitre";
     public double? Number { get; set; }
     public string Url { get; set; } = "";
+    public string SeriesUrl { get; set; } = "";
     public JobState State { get; set; }
     /// <summary>État à restaurer quand une tâche active est reprise.</summary>
     public JobState ResumeState { get; set; } = JobState.Download;

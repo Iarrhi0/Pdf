@@ -17,37 +17,14 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-
-      - name: Build (Windows natif)
-        run: dotnet publish desktop-v5/ChapterSearchPdf.csproj -c Release -r win-x64 --self-contained false -o build
-
-      - name: Nettoyage LIGHT
-        shell: pwsh
-        run: |
-          Get-ChildItem build -Include *.pdb,*.xml -Recurse | Remove-Item -Force
-          Remove-Item build\Microsoft.Web.WebView2.Wpf.dll -ErrorAction SilentlyContinue
-          Expand-Archive desktop-v5\prebuilt-linux-x64.zip -DestinationPath prebuilt
-          "build: {0:N1} Mo" -f ((Get-ChildItem build -Recurse | Measure-Object Length -Sum).Sum/1MB)
-
-      - name: Test de lancement + captures
+      - name: Build Windows natif (contrôle du projet)
+        run: dotnet build desktop-v5/ChapterSearchPdf.csproj -c Release -r win-x64
+      - name: Test installeur + captures
         shell: powershell
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "resolution: $_" }
           $res = "desktop-v5\results"; New-Item -ItemType Directory $res -Force | Out-Null
-          & .\desktop-v5\test\smoke.ps1 -Dir (Resolve-Path build).Path -Name "windows-build" -Res (Resolve-Path $res).Path
-          & .\desktop-v5\test\smoke.ps1 -Dir (Resolve-Path "prebuilt\Chapter-Search-PDF-V5-x64").Path -Name "prebuilt" -Res (Resolve-Path $res).Path
-          Get-Content "$res\status.txt"
-
-      - name: Paquet Windows natif
-        shell: pwsh
-        run: Compress-Archive -Path build\* -DestinationPath desktop-v5\results\Chapter-Search-PDF-V5-x64-windows.zip
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: desktop-v5-results
-          path: desktop-v5/results
-
+          & .\desktop-v5\test\smoke.ps1 -Setup (Resolve-Path desktop-v5\Setup-test.exe).Path -Res (Resolve-Path $res).Path
       - name: Publier les résultats sur la branche
         if: always()
         shell: pwsh

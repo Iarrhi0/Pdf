@@ -18,11 +18,14 @@ public sealed class SettingsForm : ThemedForm
     private readonly ComboBox _limitPreset = Ui.Combo("Sans limite", "128 Ko/s", "256 Ko/s", "512 Ko/s", "1 Mo/s", "2 Mo/s", "Personnalisée");
     private readonly ComboBox _end = Ui.Combo("Ne rien faire", "Ouvrir le dossier PDF", "Fermer l'application", "Éteindre le PC (cette fois seulement)");
     private readonly TextBox _home = Ui.TextBox();
+    private readonly ComboBox _format = Ui.Combo("PDF (recommandé)", "CBZ — liseuses de BD (option)", "EPUB — liseuses (option)");
+    private readonly NumericUpDown _followHours;
+    private readonly CheckBox _followAuto;
 
     private static readonly int[] Widths = { 0, 2000, 1600, 1200, 1000 };
     private static readonly int[] Limits = { 0, 128, 256, 512, 1024, 2048 };
 
-    public SettingsForm(AppSettings settings)
+    public SettingsForm(AppSettings settings, Action? openSources = null)
     {
         _s = settings;
         Text = "Paramètres — Chapter Search PDF";
@@ -41,6 +44,10 @@ public sealed class SettingsForm : ThemedForm
         _tray = Ui.Check("Réduire dans la zone de notification (près de l'horloge)", _s.MinimizeToTray);
         _ads = Ui.Check("Bloquer les pubs et pop-ups dans le navigateur (au redémarrage)", _s.BlockAds);
         _parallel = Ui.Number(1, 10, _s.MaxParallel);
+        _followHours = Ui.Number(0, 168, _s.FollowCheckHours);
+        _followAuto = Ui.Check("Télécharger automatiquement les nouveaux chapitres des séries que je suis", _s.FollowAutoDownload);
+        _format.SelectedIndex = (int)_s.Format;
+        _format.Width = 280;
         _renderers = Ui.Number(1, 3, _s.RendererCount);
         _limit = Ui.Number(0, 100000, _s.SpeedLimitKBps, 110);
         _retry = Ui.Number(0, 5, _s.AutoRetry);
@@ -91,6 +98,11 @@ public sealed class SettingsForm : ThemedForm
         Row(body, "Qualité JPEG", Flow(_quality, _qualityLabel));
         Row(body, "Largeur max des pages", _width);
         Row(body, "", _gray);
+        Row(body, "Format du fichier", Flow(_format, Ui.Label("PDF par défaut", Theme.Small, Theme.Muted)));
+
+        Section(body, "Suivi des séries");
+        Row(body, "Vérifier toutes les", Flow(_followHours, Ui.Label("heure(s) — 0 = seulement à la main", Theme.Small, Theme.Muted)));
+        Row(body, "", _followAuto);
 
         Section(body, "Fin de file et notifications");
         Row(body, "Quand la file est finie", _end);
@@ -101,6 +113,12 @@ public sealed class SettingsForm : ThemedForm
         Section(body, "Navigateur");
         Row(body, "Page d'accueil", _home);
         Row(body, "", _ads);
+        if (openSources != null)
+        {
+            var src = new ModernButton("Gérer les sources de recherche…", Glyph.Globe, Theme.Surface3, 30);
+            src.Click += (_, _) => openSources();
+            Row(body, "Sources", src);
+        }
 
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 56, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(14, 10, 14, 10), BackColor = Theme.Surface };
         var ok = new ModernButton("Enregistrer", Glyph.Check, Theme.Accent, 36);
@@ -145,7 +163,7 @@ public sealed class SettingsForm : ThemedForm
         var d = new AppSettings();
         _parallel.Value = d.MaxParallel; _renderers.Value = d.RendererCount; _limit.Value = 0; _retry.Value = d.AutoRetry; _minPages.Value = d.MinValidPages;
         _quality.Value = d.JpegQuality; _width.SelectedIndex = 0; _gray.Checked = false; _perSeries.Checked = true; _skipExisting.Checked = true;
-        _template.Text = d.FileNameTemplate; _startPaused.Checked = false; _notify.Checked = true; _sound.Checked = true; _tray.Checked = false; _end.SelectedIndex = 0;
+        _template.Text = d.FileNameTemplate; _format.SelectedIndex = 0; _followHours.Value = d.FollowCheckHours; _startPaused.Checked = false; _notify.Checked = true; _sound.Checked = true; _tray.Checked = false; _end.SelectedIndex = 0;
     }
 
     private void Save()
@@ -168,6 +186,9 @@ public sealed class SettingsForm : ThemedForm
         _s.MinimizeToTray = _tray.Checked;
         _s.BlockAds = _ads.Checked;
         _s.HomeUrl = _home.Text.Trim();
+        _s.Format = (OutputFormat)Math.Max(0, _format.SelectedIndex);
+        _s.FollowCheckHours = (int)_followHours.Value;
+        _s.FollowAutoDownload = _followAuto.Checked;
         _s.Normalize();
         _s.EndAction = (EndOfQueueAction)Math.Max(0, _end.SelectedIndex); // après Normalize : « Éteindre » reste actif pour cette session
     }

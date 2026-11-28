@@ -1,18 +1,7 @@
-﻿# Test de fumée Windows : lance l'appli, vérifie qu'elle tient, prend des captures (Windows PowerShell 5.1)
-param([string]$Dir, [string]$Name, [string]$Res)
+﻿# Test Windows : installe l'appli (installeur silencieux), la lance, capture chaque fenêtre (Windows PowerShell 5.1)
+param([string]$Setup, [string]$Res)
 $ErrorActionPreference = 'Continue'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-Add-Type @"
-using System; using System.Runtime.InteropServices;
-public static class U32 {
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-  [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e);
-  public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(2,0,0,0,0); mouse_event(4,0,0,0,0); }
-  public static void RightClick(int x, int y) { SetCursorPos(x, y); mouse_event(8,0,0,0,0); mouse_event(16,0,0,0,0); }
-}
-"@
-$AE = [System.Windows.Automation.AutomationElement]
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 function Shot($path) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -20,76 +9,49 @@ function Shot($path) {
   $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
   $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()
 }
-function MainWin($procId) {
-  $c = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $procId)
-  return $AE::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $c)
-}
-function Find($el, $name) {
-  $c = New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $name)
-  return $el.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $c)
-}
-function ClickEl($el) {
-  $r = $el.Current.BoundingRectangle
-  [U32]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
-}
-function WinExists($procId, $prefix) {
-  $c = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $procId)
-  $all = $AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $c)
-  foreach ($w in $all) { if ($w.Current.Name -like "$prefix*") { return $true } }
-  $m = MainWin $procId
-  if ($m) { $d = $m.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition); foreach ($w in $d) { if ($w.Current.Name -like "$prefix*") { return $true } } }
-  return $false
-}
+$log = @()
+# 1) installation silencieuse
+$p = Start-Process $Setup -ArgumentList '/S' -PassThru -Wait
+$inst = "$env:LOCALAPPDATA\Programs\Chapter Search PDF"
+$exe = "$inst\ChapterSearchPdfV5.exe"
+$log += "installeur code=$($p.ExitCode) exe present=$(Test-Path $exe) desinstalleur=$(Test-Path "$inst\Desinstaller.exe")"
+$log += "raccourci menu demarrer=$(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Chapter Search PDF\Chapter Search PDF.lnk") bureau=$(Test-Path "$env:USERPROFILE\Desktop\Chapter Search PDF.lnk")"
+$reg = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ChapterSearchPdfV5" -ErrorAction SilentlyContinue
+$log += "programmes et fonctionnalites=$($reg.DisplayName) $($reg.DisplayVersion)"
 
-Get-Process ChapterSearchPdfV5 -ErrorAction SilentlyContinue | Stop-Process -Force
-Start-Sleep 2
+# 2) données de démonstration
 $data = "$env:LOCALAPPDATA\ChapterSearchPdfV5"
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $data -Force | Out-Null
-$pdfDir = "$env:USERPROFILE\Downloads\Chapter Search PDF\Kaiju"; New-Item -ItemType Directory $pdfDir -Force | Out-Null
-Set-Content "$pdfDir\Kaiju - Chapitre 1.pdf" "%PDF-1.4 test"
-$target = ("$pdfDir\Kaiju - Chapitre 1.pdf").Replace('\', '\\')
-$json = '{"nextId":10,"jobs":[' +
- '{"Id":1,"Series":"One Piece","Title":"Chapitre 1100","Number":1100,"Url":"https://example.com/one-piece/chapitre-1100","State":"Paused","Page":12,"Pages":40,"ValidPages":12,"Order":1},' +
- '{"Id":2,"Series":"Solo Leveling","Title":"Chapitre 45","Number":45,"Url":"https://example.com/solo-leveling/chapter-45","State":"Error","Error":"HTTP 403","Order":2},' +
- '{"Id":3,"Series":"Blue Lock","Title":"Chapitre 250","Number":250,"Url":"https://example.com/blue-lock/chapitre-250","State":"Stopped","Page":5,"Pages":30,"Order":3},' +
- '{"Id":4,"Series":"Kaiju","Title":"Chapitre 1","Number":1,"Url":"https://example.com/kaiju/chapitre-1","State":"Saved","Page":20,"Pages":20,"ValidPages":20,"Target":"' + $target + '","Order":4},' +
- '{"Id":5,"Series":"Example","Title":"Chapitre 2","Number":2,"Url":"https://example.com/","State":"Queued","Order":5}]}'
-Set-Content "$data\download-queue.json" $json -Encoding UTF8
-
-$p = Start-Process "$Dir\ChapterSearchPdfV5.exe" -WorkingDirectory $Dir -PassThru
-Start-Sleep 45
-$log = @()
-$alive = -not $p.HasExited
-$log += "vivant apres 45 s : $alive"
-Shot "$Res\$Name-1-main.png"
-if ($alive) {
-  $win = MainWin $p.Id
-  [U32]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle) | Out-Null
-  Start-Sleep 1
-  # clic sur la 1re tâche puis clic droit (menu contextuel)
-  $r = $win.Current.BoundingRectangle
-  $lc = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::List)
-  $list = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $lc)
-  if ($list) { $lr = $list.Current.BoundingRectangle; [U32]::Click([int]($lr.X + 120), [int]($lr.Y + 45)); Start-Sleep 1; [U32]::RightClick([int]($lr.X + 120), [int]($lr.Y + 45)); Start-Sleep 2; Shot "$Res\$Name-2-menu.png"; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; $log += "tache trouvee : oui" } else { $log += "tache trouvee : non (UIA)" ; Shot "$Res\$Name-2-menu.png" }
-  # bouton Paramètres
-  $b = Find $win "Paramètres"
-  if ($b) { ClickEl $b; Start-Sleep 3; Shot "$Res\$Name-3-settings.png"; $log += "fenetre parametres : $(WinExists $p.Id 'Paramètres')"; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2 } else { $log += "bouton parametres introuvable" }
-  # bouton Rechercher
-  $b = Find $win "Rechercher"
-  if ($b) { ClickEl $b; Start-Sleep 3; Shot "$Res\$Name-4-search.png"; $log += "fenetre recherche : $(WinExists $p.Id 'Recherche')"; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2 }
-  # raccourci clavier depuis le navigateur (WebView2 a le focus)
-  [U32]::Click([int]($r.X + $r.Width * 0.3), [int]($r.Y + $r.Height * 0.6)); Start-Sleep 1
-  [System.Windows.Forms.SendKeys]::SendWait('^,'); Start-Sleep 3
-  $log += "Ctrl+, depuis le navigateur ouvre les parametres : $(WinExists $p.Id 'Paramètres')"
-  [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
-  Start-Sleep 20
-  Shot "$Res\$Name-5-after.png"
-  $alive = -not $p.HasExited
-  $log += "vivant a la fin : $alive"
+$dl = "$env:USERPROFILE\Downloads\Chapter Search PDF"
+foreach ($f in @("One Piece\One Piece - Chapitre 1100.pdf","One Piece\One Piece - Chapitre 1101.cbz","Solo Leveling\Solo Leveling - Chapitre 44.pdf","Solo Leveling\Solo Leveling - Chapitre 45.epub","Blue Lock\Blue Lock - Chapitre 250.pdf")) {
+  New-Item -ItemType Directory (Split-Path "$dl\$f") -Force | Out-Null; Set-Content "$dl\$f" ("x" * 200000)
 }
-$log | ForEach-Object { "$Name : $_" } | Add-Content "$Res\status.txt"
-Copy-Item "$data\Logs\startup.log" "$Res\$Name-startup.log" -ErrorAction SilentlyContinue
-Copy-Item "$data\download-queue.json" "$Res\$Name-queue-after.json" -ErrorAction SilentlyContinue
-Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-Start-Sleep 2
+$lib = '{"Series":{"one piece":{"Name":"One Piece","SeriesUrl":"https://example.com/one-piece","Followed":true,"AutoDownload":false,"LastNumber":1101,"LastCheck":"2026-11-28T08:00:00","Pending":[{"Number":1102,"Title":"Chapitre 1102","Url":"https://example.com/one-piece/1102","Series":"One Piece"}]},' +
+       '"solo leveling":{"Name":"Solo Leveling","SeriesUrl":"https://example.com/solo","Followed":true,"AutoDownload":true,"LastNumber":45,"LastCheck":"2026-11-28T08:05:00","Pending":[]}},"Read":["' + ("$dl\One Piece\One Piece - Chapitre 1100.pdf").Replace('\','\\').ToLower() + '"]}'
+Set-Content "$data\library.json" $lib -Encoding UTF8
+$q = '{"nextId":10,"jobs":[{"Id":1,"Series":"One Piece","Title":"Chapitre 1102","Number":1102,"Url":"https://example.com/one-piece/1102","State":"Paused","Page":12,"Pages":40,"Order":1},{"Id":2,"Series":"Blue Lock","Title":"Chapitre 251","Number":251,"Url":"https://example.com/bl/251","State":"Stopped","Page":5,"Pages":30,"Order":2}]}'
+Set-Content "$data\download-queue.json" $q -Encoding UTF8
+
+# 3) lancement + captures de chaque fenêtre
+foreach ($view in @("main","library","follow","settings","sources","search")) {
+  Get-Process ChapterSearchPdfV5 -ErrorAction SilentlyContinue | Stop-Process -Force
+  Start-Sleep 2
+  if ($view -eq "main") { $env:CSP_OPEN = "" } else { $env:CSP_OPEN = $view }
+  $p = Start-Process $exe -WorkingDirectory $inst -PassThru
+  Start-Sleep 35
+  if ($view -eq "search") { Start-Sleep 15 }
+  $alive = -not $p.HasExited
+  Shot "$Res\$view.png"
+  $log += "$view : vivant=$alive"
+  Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+}
+Copy-Item "$data\Logs\startup.log" "$Res\startup.log" -ErrorAction SilentlyContinue
+$env:CSP_OPEN = ""
+
+# 4) désinstallation silencieuse
+Start-Process "$inst\Desinstaller.exe" -ArgumentList '/S' -Wait
+Start-Sleep 5
+$log += "apres desinstallation : exe present=$(Test-Path $exe) cle registre=$(Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ChapterSearchPdfV5') PDF gardes=$(Test-Path "$dl\Blue Lock\Blue Lock - Chapitre 250.pdf")"
+$log | Set-Content "$Res\status.txt"
+$log

@@ -43,6 +43,9 @@ public sealed class MainForm : ThemedForm
     private RendererPool? _renderers;
     private DownloadManager? _downloads;
     private MultiSiteSearchService? _search;
+    private readonly LibraryStore _library = new();
+    private FollowService? _follow;
+    private ModernButton _libBtn = null!;
     private bool _closing, _refreshPending, _busy;
     private long _lastBytes;
     private DateTime _lastSample = DateTime.Now;
@@ -53,7 +56,7 @@ public sealed class MainForm : ThemedForm
     {
         _settings = SettingsStore.Load();
         Text = "Chapter Search PDF V5";
-        MinimumSize = new Size(1100, 680);
+        MinimumSize = new Size(1180, 680);
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
         Load += (_, _) =>
@@ -91,8 +94,8 @@ public sealed class MainForm : ThemedForm
     private void BuildUi()
     {
         // ── Barre de navigation
-        var nav = new TableLayoutPanel { Dock = DockStyle.Top, Height = 50, ColumnCount = 9, Padding = new Padding(10, 7, 10, 5), BackColor = Theme.Surface };
-        for (int i = 0; i < 9; i++) nav.ColumnStyles.Add(i == 4 ? new ColumnStyle(SizeType.Percent, 100) : new ColumnStyle(SizeType.AutoSize));
+        var nav = new TableLayoutPanel { Dock = DockStyle.Top, Height = 50, ColumnCount = 11, Padding = new Padding(10, 7, 10, 5), BackColor = Theme.Surface };
+        for (int i = 0; i < 11; i++) nav.ColumnStyles.Add(i == 4 ? new ColumnStyle(SizeType.Percent, 100) : new ColumnStyle(SizeType.AutoSize));
         var back = IconBtn(Glyph.Back, "Page précédente (Alt+←)", () => { if (_browser.CanGoBack) _browser.GoBack(); });
         var fwd = IconBtn(Glyph.Forward, "Page suivante (Alt+→)", () => { if (_browser.CanGoForward) _browser.GoForward(); });
         var reload = IconBtn(Glyph.Refresh, "Recharger (F5)", () => _browser.Reload());
@@ -104,7 +107,9 @@ public sealed class MainForm : ThemedForm
         _star = IconBtn(Glyph.Star, "Ajouter / retirer des favoris", ToggleFavorite);
         var favs = IconBtn(Glyph.List, "Mes favoris", () => ShowFavoritesMenu(null));
         var hist = IconBtn(Glyph.History, "Historique", ShowHistoryMenu);
-        nav.Controls.AddRange(new Control[] { back, fwd, reload, home, urlBox, go, _star, favs, hist });
+        var navSettings = IconBtn(Glyph.Settings, "Paramètres (Ctrl+,)", OpenSettings);
+        var navAbout = IconBtn(Glyph.Info, "À propos et raccourcis (F1)", () => { using var f = new AboutForm(); f.ShowDialog(this); });
+        nav.Controls.AddRange(new Control[] { back, fwd, reload, home, urlBox, go, _star, favs, hist, navSettings, navAbout });
         _url.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Navigate(_url.Text); } };
         _url.Enter += (_, _) => BeginInvoke(new Action(() => _url.SelectAll()));
 
@@ -116,29 +121,28 @@ public sealed class MainForm : ThemedForm
         var bSeries = new ModernButton("Analyser la série", Glyph.List, Theme.Violet, 38);
         var bNext = new ModernButton("Télécharger la suite", Glyph.FastForward, Theme.Green, 38);
         var bSearch = new ModernButton("Rechercher", Glyph.Search, Theme.Surface3, 38);
-        var bAdd = new ModernButton("Ajouter des URL", Glyph.Add, Theme.Surface3, 38);
-        var bFolder = new ModernButton("Dossier", Glyph.Folder, Theme.Surface3, 38);
-        var bSettings = new ModernButton("Paramètres", Glyph.Settings, Theme.Surface3, 38);
-        var bAbout = new ModernButton("", Glyph.Info, Theme.Surface3, 38);
+        var bAdd = new ModernButton("Ajouter URL", Glyph.Add, Theme.Surface3, 38);
+        var bFolder = new ModernButton("", Glyph.Folder, Theme.Surface3, 38);
+        var bFollow = new ModernButton("Suivre", Glyph.Star, Theme.Orange, 38);
+        _libBtn = new ModernButton("Bibliothèque", "\uE8F1", Theme.Surface3, 38);
         bPdf.Click += async (_, _) => await AddCurrentChapterAsync();
         bSeries.Click += async (_, _) => await AnalyzeSeriesAsync(addDirectly: false);
         bNext.Click += async (_, _) => await AnalyzeSeriesAsync(addDirectly: true);
         bSearch.Click += (_, _) => OpenSearch();
         bAdd.Click += (_, _) => OpenAddUrls();
         bFolder.Click += (_, _) => OpenFolder(_settings.DownloadFolder);
-        bSettings.Click += (_, _) => OpenSettings();
-        bAbout.Click += (_, _) => { using var f = new AboutForm(); f.ShowDialog(this); };
+        bFollow.Click += async (_, _) => await FollowCurrentAsync();
+        _libBtn.Click += (_, _) => OpenLibrary(false);
         _tips.SetToolTip(bPdf, "Ajoute le chapitre affiché à la file (Ctrl+D)");
         _tips.SetToolTip(bSeries, "Détecte tous les chapitres de la série et te laisse choisir (Ctrl+E)");
         _tips.SetToolTip(bNext, "Ajoute ce chapitre et tous les suivants (Ctrl+Maj+D)");
         _tips.SetToolTip(bSearch, "Cherche une série sur plusieurs sites à la fois (Ctrl+F)");
         _tips.SetToolTip(bAdd, "Colle une liste d'URL de chapitres");
         _tips.SetToolTip(bFolder, "Ouvre le dossier des PDF (Ctrl+O)");
-        _tips.SetToolTip(bSettings, "Dossier, vitesse, qualité, notifications… (Ctrl+,)");
-        _tips.SetToolTip(bAbout, "À propos et raccourcis (F1)");
-        _needsEngine.AddRange(new Control[] { bPdf, bSeries, bNext, bSearch, bAdd });
-        left.Controls.AddRange(new Control[] { bPdf, bSeries, bNext, Spacer(10), bSearch, bAdd, bFolder });
-        right.Controls.AddRange(new Control[] { bAbout, bSettings });
+        _tips.SetToolTip(bFollow, "Suivre la série de cette page : les nouveaux chapitres seront détectés");
+        _tips.SetToolTip(_libBtn, "Tes chapitres téléchargés et tes séries suivies (Ctrl+B)");
+        _needsEngine.AddRange(new Control[] { bPdf, bSeries, bNext, bSearch, bAdd, bFollow });
+        left.Controls.AddRange(new Control[] { bPdf, bSeries, bNext, bFollow, Spacer(8), bSearch, bAdd, _libBtn, bFolder });
         actions.Controls.Add(left);
         actions.Controls.Add(right);
 
@@ -326,6 +330,16 @@ public sealed class MainForm : ThemedForm
                 else BeginInvoke(new Action(() => _header.SetStatus("Pop-up bloquée : " + u.Host, Theme.Orange)));
             };
             if (_settings.BlockAds) InstallAdBlock(core, env);
+            // Raccourcis clavier même quand la page web a le focus
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(@"window.addEventListener('keydown',function(e){var k=(e.key||'').toLowerCase();
+if((e.ctrlKey&&['d','e','f','l','o','p','b',','].indexOf(k)>=0)||k==='f1'){e.preventDefault();e.stopPropagation();
+try{window.chrome.webview.postMessage('csp-key:'+(e.ctrlKey?'c':'')+(e.shiftKey?'s':'')+':'+k);}catch(_){}}},true);");
+            core.WebMessageReceived += (_, e) =>
+            {
+                string msg;
+                try { msg = e.TryGetWebMessageAsString(); } catch { return; }
+                if (msg.StartsWith("csp-key:")) BeginInvoke(new Action(() => RunShortcut(msg.Substring(8))));
+            };
 
             if (string.IsNullOrWhiteSpace(_settings.HomeUrl)) ShowStartPage(); else Navigate(_settings.HomeUrl);
 
@@ -339,7 +353,7 @@ public sealed class MainForm : ThemedForm
                 await _renderers.InitializeAsync();
             }
 
-            _downloads = new DownloadManager(_renderers, _settings);
+            _downloads = new DownloadManager(_renderers, _settings, _library);
             _downloads.Changed += () =>
             {
                 if (_closing || !IsHandleCreated || _refreshPending) return;
@@ -349,11 +363,35 @@ public sealed class MainForm : ThemedForm
             _downloads.JobSaved += job => BeginInvoke(new Action(() => OnJobSaved(job)));
             _downloads.QueueDrained += (saved, errors) => BeginInvoke(new Action(() => OnQueueDrained(saved, errors)));
             _search = new MultiSiteSearchService();
+            _follow = new FollowService(_renderers, _library, _downloads, _settings);
+            _follow.NewChapters += (s, n, auto) => BeginInvoke(new Action(() =>
+            {
+                ShowBalloon($"{n} nouveau(x) chapitre(s)", auto ? $"{s.Name} : ajouté(s) à la file." : $"{s.Name} : ouvre la Bibliothèque pour les télécharger.", force: true);
+                _header.SetStatus($"{s.Name} : {n} nouveau(x) chapitre(s)", Theme.Green);
+                UpdateLibraryBadge();
+            }));
+            _library.Changed += () => { if (IsHandleCreated && !_closing) BeginInvoke(new Action(UpdateLibraryBadge)); };
+            UpdateLibraryBadge();
             _lastBytes = _downloads.TotalBytes;
             _uiTimer.Start();
             SetEngineReady(true);
             _header.SetStatus($"Prêt • {_settings.MaxParallel} téléchargements • {_settings.RendererCount} moteurs", Theme.Green);
             RefreshQueueAndMetrics();
+            StartupLogger.Log("INIT", "Prêt");
+            // ouverture directe d'une fenêtre (tests automatiques / raccourci de démarrage)
+            string? open = Environment.GetEnvironmentVariable("CSP_OPEN");
+            if (!string.IsNullOrEmpty(open))
+                BeginInvoke(new Action(() =>
+                {
+                    switch (open)
+                    {
+                        case "library": OpenLibrary(false); break;
+                        case "follow": OpenLibrary(true); break;
+                        case "settings": OpenSettings(); break;
+                        case "sources": using (var sf = new SourcesForm(_settings)) sf.ShowDialog(this); break;
+                        case "search": OpenSearch("solo leveling"); break;
+                    }
+                }));
         }
         catch (Exception ex)
         {
@@ -527,11 +565,11 @@ body{margin:0;font-family:'Segoe UI',sans-serif;background:radial-gradient(circl
         try
         {
             string url = _browser.Source.ToString();
-            var (series, _) = await _renderers.FindSeriesPageAsync(url);
+            var (series, seriesUrl) = await _renderers.FindSeriesPageAsync(url);
             double? num = UrlTools.ExtractNumber(url);
             int added = _downloads.Add(new[]
             {
-                new ChapterCandidate { Number = num ?? 0, Title = num.HasValue ? $"Chapitre {num.Value:g}" : "Chapitre courant", Url = url, Series = series, Source = "current" }
+                new ChapterCandidate { Number = num ?? 0, Title = num.HasValue ? $"Chapitre {num.Value:g}" : "Chapitre courant", Url = url, Series = series, Source = "current", SeriesUrl = seriesUrl }
             });
             _header.SetStatus(added > 0 ? "Chapitre ajouté à la file ✓" : "Déjà dans la file", added > 0 ? Theme.Green : Theme.Orange);
         }
@@ -544,13 +582,18 @@ body{margin:0;font-family:'Segoe UI',sans-serif;background:radial-gradient(circl
         try
         {
             string url = _browser.Source.ToString();
+            string listUrl = url;
             var chapters = await _renderers.AnalyzeSeriesAsync(url);
             if (chapters.Count == 0)
             {
                 var (_, seriesUrl) = await _renderers.FindSeriesPageAsync(url);
                 if (!string.Equals(seriesUrl, url, StringComparison.OrdinalIgnoreCase))
+                {
                     chapters = await _renderers.AnalyzeSeriesAsync(seriesUrl);
+                    listUrl = seriesUrl;
+                }
             }
+            foreach (var c in chapters) if (string.IsNullOrWhiteSpace(c.SeriesUrl)) c.SeriesUrl = listUrl;
             if (chapters.Count == 0) { _header.SetStatus("Aucun chapitre détecté sur cette page", Theme.Red); return; }
             _header.SetStatus($"{chapters.Count} chapitre(s) détecté(s)", Theme.Green);
             double? current = UrlTools.ExtractNumber(url);
@@ -561,11 +604,19 @@ body{margin:0;font-family:'Segoe UI',sans-serif;background:radial-gradient(circl
                 _header.SetStatus($"{added} chapitre(s) ajouté(s) à la file", Theme.Green);
                 return;
             }
-            using var dlg = new SeriesSelectionForm(chapters, $"{chapters[0].Series} — {chapters.Count} chapitres", current, _settings.StartPaused);
-            if (dlg.ShowDialog(this) == DialogResult.OK && dlg.SelectedChapters.Count > 0)
+            string seriesName = chapters[0].Series;
+            using var dlg = new SeriesSelectionForm(chapters, $"{seriesName} — {chapters.Count} chapitres", current, _settings.StartPaused, _library.Find(seriesName)?.Followed == true);
+            if (dlg.ShowDialog(this) == DialogResult.OK)
             {
-                int added = _downloads.Add(dlg.SelectedChapters, dlg.AddPaused);
-                _header.SetStatus($"{added} chapitre(s) ajouté(s){(dlg.AddPaused ? " en pause" : "")}", Theme.Green);
+                int added = dlg.SelectedChapters.Count > 0 ? _downloads.Add(dlg.SelectedChapters, dlg.AddPaused) : 0;
+                if (dlg.Follow)
+                {
+                    var info = _library.Follow(seriesName, listUrl, _settings.FollowAutoDownload);
+                    double maxSel = dlg.SelectedChapters.Count > 0 ? dlg.SelectedChapters.Max(c => c.Number) : chapters.Max(c => c.Number);
+                    if (maxSel > info.LastNumber) { info.LastNumber = maxSel; _library.Save(); }
+                }
+                else if (_library.Find(seriesName)?.Followed == true) _library.Unfollow(seriesName);
+                _header.SetStatus($"{added} chapitre(s) ajouté(s){(dlg.AddPaused ? " en pause" : "")}{(dlg.Follow ? " • série suivie ★" : "")}", Theme.Green);
             }
         }
         catch (Exception ex) { _header.SetStatus("Analyse : " + ex.Message, Theme.Red); }
@@ -574,7 +625,7 @@ body{margin:0;font-family:'Segoe UI',sans-serif;background:radial-gradient(circl
     private void OpenSearch(string? initial = null)
     {
         if (_search == null) return;
-        using var f = new SearchForm(_search, initial);
+        using var f = new SearchForm(_search, initial, _settings);
         if (f.ShowDialog(this) == DialogResult.OK && f.SelectedUrl != null)
         {
             _url.Text = f.SelectedUrl;
@@ -599,7 +650,11 @@ body{margin:0;font-family:'Segoe UI',sans-serif;background:radial-gradient(circl
     private void OpenSettings()
     {
         int oldRenderers = _settings.RendererCount;
-        using var f = new SettingsForm(_settings);
+        using var f = new SettingsForm(_settings, () =>
+        {
+            using var sf = new SourcesForm(_settings);
+            if (sf.ShowDialog(this) == DialogResult.OK) _search?.Reload();
+        });
         if (f.ShowDialog(this) != DialogResult.OK) return;
         SettingsStore.Save(_settings);
         _downloads?.ApplySettings();
@@ -833,9 +888,72 @@ body{margin:0;font-family:'Segoe UI',sans-serif;background:radial-gradient(circl
             case Keys.Control | Keys.P: ToggleGlobalPause(); return true;
             case Keys.Control | Keys.Oemcomma: OpenSettings(); return true;
             case Keys.F1: using (var f = new AboutForm()) f.ShowDialog(this); return true;
+            case Keys.Control | Keys.B: OpenLibrary(false); return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);
     }
+
+    /// <summary>Raccourcis reçus depuis la page web (format « cs:k »).</summary>
+    private void RunShortcut(string code)
+    {
+        var parts = code.Split(':');
+        if (parts.Length != 2) return;
+        bool ctrl = parts[0].Contains('c'), shift = parts[0].Contains('s');
+        Keys k = parts[1] switch { "d" => Keys.D, "e" => Keys.E, "f" => Keys.F, "l" => Keys.L, "o" => Keys.O, "p" => Keys.P, "b" => Keys.B, "," => Keys.Oemcomma, "f1" => Keys.F1, _ => Keys.None };
+        if (k == Keys.None) return;
+        var keys = k | (ctrl ? Keys.Control : 0) | (shift ? Keys.Shift : 0);
+        var m = new Message();
+        ProcessCmdKey(ref m, keys);
+    }
+
+    // ═════════════════════════ Bibliothèque et suivi ═════════════════════════
+
+    private void UpdateLibraryBadge()
+    {
+        int n = _library.PendingCount();
+        string text = n > 0 ? $"Bibliothèque ({n})" : "Bibliothèque";
+        if (_libBtn.Text != text) { _libBtn.Text = text; _libBtn.AccentColor = n > 0 ? Theme.Green : Theme.Surface3; }
+    }
+
+    private void OpenLibrary(bool followed)
+    {
+        using var f = new LibraryForm(_library, _follow, _settings, followed || _library.PendingCount() > 0);
+        f.ShowDialog(this);
+        UpdateLibraryBadge();
+        if (!string.IsNullOrWhiteSpace(f.NavigateUrl)) Navigate(f.NavigateUrl);
+    }
+
+    private Task FollowCurrentAsync() => RunBusy("Recherche de la page de la série…", async () =>
+    {
+        if (_renderers == null || _browser.Source == null) return;
+        try
+        {
+            string url = _browser.Source.ToString();
+            var (series, seriesUrl) = await _renderers.FindSeriesPageAsync(url);
+            if (string.IsNullOrWhiteSpace(seriesUrl)) seriesUrl = url;
+            var existing = _library.Find(series);
+            if (existing?.Followed == true)
+            {
+                if (MessageBox.Show(this, $"Tu suis déjà « {series} ».\n\nNe plus la suivre ?", "Suivi", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                {
+                    _library.Unfollow(series);
+                    _header.SetStatus($"« {series} » n'est plus suivie", Theme.Orange);
+                }
+                return;
+            }
+            var files = await Task.Run(() => LibraryStore.Scan(_settings.DownloadFolder));
+            var info = _library.Follow(series, seriesUrl, _settings.FollowAutoDownload, files);
+            double? cur = UrlTools.ExtractNumber(url);
+            if (cur is double c && c > info.LastNumber) { info.LastNumber = c; _library.Save(); }
+            _header.SetStatus($"★ « {series} » suivie • vérification…", Theme.Green);
+            if (_follow != null)
+            {
+                int n = await _follow.CheckAsync(info);
+                _header.SetStatus(n > 0 ? $"★ « {series} » : {n} nouveau(x) chapitre(s)" : $"★ « {series} » suivie • à jour (ch. {info.LastNumber:g})", Theme.Green);
+            }
+        }
+        catch (Exception ex) { _header.SetStatus("Suivi : " + ex.Message, Theme.Red); }
+    });
 
     // ═════════════════════════ Fermeture ═════════════════════════
 
@@ -863,6 +981,7 @@ body{margin:0;font-family:'Segoe UI',sans-serif;background:radial-gradient(circl
         _tray.Dispose();
         _downloads?.Dispose();
         _search?.Dispose();
+        _follow?.Dispose();
         if (_renderers != null)
         {
             try { _renderers.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { }

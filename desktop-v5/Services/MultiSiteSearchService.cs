@@ -16,11 +16,13 @@ public sealed class MultiSiteSearchService : IDisposable
 {
 	private readonly HttpClient _http;
 
-	private readonly List<SearchSource> _sources;
+	private List<SearchSource> _sources;
 
 	private readonly SemaphoreSlim _parallel = new SemaphoreSlim(8, 8);
 
 	public IReadOnlyList<SearchSource> Sources => _sources;
+
+	public void Reload() => _sources = SourcesStore.Load();
 
 	public MultiSiteSearchService()
 	{
@@ -38,11 +40,7 @@ public sealed class MultiSiteSearchService : IDisposable
 		};
 		_http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36");
 		_http.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "fr-FR,fr;q=0.9,en;q=0.8");
-		string path = Path.Combine(AppContext.BaseDirectory, "Assets", "sources.json");
-		_sources = JsonSerializer.Deserialize<List<SearchSource>>(File.ReadAllText(path), new JsonSerializerOptions
-		{
-			PropertyNameCaseInsensitive = true
-		}) ?? new List<SearchSource>();
+		_sources = SourcesStore.Load();
 	}
 
 	public async Task<List<SearchResult>> SearchAsync(string query, IEnumerable<SearchSource>? selected = null, CancellationToken token = default(CancellationToken))

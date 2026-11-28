@@ -18,6 +18,7 @@ namespace ChapterSearchPdf.UI;
 public sealed class SearchForm : ThemedForm
 {
     private readonly MultiSiteSearchService _service;
+    private readonly AppSettings? _settings;
     private readonly TextBox _query = new() { BorderStyle = BorderStyle.None, BackColor = Theme.Surface2, ForeColor = Theme.Text, Font = new Font("Segoe UI", 11f), Dock = DockStyle.Fill };
     private readonly ListView _results = new() { Dock = DockStyle.Fill };
     private readonly CheckedListBox _sources = new() { Dock = DockStyle.Fill, CheckOnClick = true, BackColor = Theme.Surface, ForeColor = Theme.Text, BorderStyle = BorderStyle.None, IntegralHeight = false };
@@ -29,9 +30,10 @@ public sealed class SearchForm : ThemedForm
 
     public string? SelectedUrl { get; private set; }
 
-    public SearchForm(MultiSiteSearchService service, string? initial = null)
+    public SearchForm(MultiSiteSearchService service, string? initial = null, AppSettings? settings = null)
     {
         _service = service;
+        _settings = settings;
         Text = "Recherche multi-site";
         Size = new Size(1080, 680);
         MinimumSize = new Size(820, 480);
@@ -45,7 +47,7 @@ public sealed class SearchForm : ThemedForm
         _results.DoubleClick += (_, _) => Accept();
         _results.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Accept(); } };
 
-        foreach (var s in _service.Sources) _sources.Items.Add(new SourceItem(s), s.Enabled);
+        FillSources();
         _lang.SelectedIndex = 0;
         _lang.Width = 190;
         _lang.SelectedIndexChanged += (_, _) =>
@@ -74,7 +76,15 @@ public sealed class SearchForm : ThemedForm
         var none = new ModernButton("Aucun", "", Theme.Surface3, 28) { Font = Theme.Body };
         all.Click += (_, _) => { for (int i = 0; i < _sources.Items.Count; i++) _sources.SetItemChecked(i, true); };
         none.Click += (_, _) => { for (int i = 0; i < _sources.Items.Count; i++) _sources.SetItemChecked(i, false); };
-        leftTop.Controls.AddRange(new Control[] { Ui.Label("Sources", Theme.BodyBold), _lang, all, none });
+        var manage = new ModernButton("Gérer", Glyph.Settings, Theme.Surface3, 28) { Font = Theme.Body };
+        manage.Click += (_, _) =>
+        {
+            if (_settings == null) return;
+            using var f = new SourcesForm(_settings);
+            if (f.ShowDialog(this) == DialogResult.OK) { _service.Reload(); FillSources(); _status.Text = "Sources mises à jour."; }
+        };
+        leftTop.Height = 108;
+        leftTop.Controls.AddRange(new Control[] { Ui.Label("Sources", Theme.BodyBold), _lang, all, none, manage });
         left.Controls.Add(_sources);
         left.Controls.Add(leftTop);
 
@@ -103,6 +113,12 @@ public sealed class SearchForm : ThemedForm
             if (!string.IsNullOrWhiteSpace(initial)) { _query.Text = initial; await DoSearchAsync(); }
         };
         FormClosed += (_, _) => { try { _cts?.Cancel(); } catch { } };
+    }
+
+    private void FillSources()
+    {
+        _sources.Items.Clear();
+        foreach (var s in _service.Sources) _sources.Items.Add(new SourceItem(s), s.Enabled);
     }
 
     private async Task DoSearchAsync()
@@ -155,14 +171,17 @@ public sealed class SeriesSelectionForm : ThemedForm
     private readonly TextBox _filter = Ui.TextBox();
     private readonly NumericUpDown _from, _to;
     private readonly CheckBox _paused;
+    private readonly CheckBox _followChk;
     private readonly Label _count = Ui.Label("", Theme.BodyBold, Theme.Text);
     private bool _bulk;
 
     public List<ChapterCandidate> SelectedChapters { get; private set; } = new();
     public bool AddPaused => _paused.Checked;
+    public bool Follow => _followChk.Checked;
 
-    public SeriesSelectionForm(List<ChapterCandidate> chapters, string title, double? current = null, bool startPaused = false)
+    public SeriesSelectionForm(List<ChapterCandidate> chapters, string title, double? current = null, bool startPaused = false, bool followed = false)
     {
+        _followChk = Ui.Check("★ Suivre cette série (nouveaux chapitres)", followed);
         _chapters = chapters;
         Text = title;
         Size = new Size(860, 700);
@@ -201,7 +220,7 @@ public sealed class SeriesSelectionForm : ThemedForm
         none.Click += (_, _) => SetChecked(_ => false);
         invert.Click += (_, _) => { _bulk = true; foreach (ListViewItem i in _list.Items) i.Checked = !i.Checked; _bulk = false; UpdateCount(); };
         fromCurrent.Click += (_, _) => { if (current.HasValue) SetChecked(c => c.Number >= current.Value); };
-        tools.Controls.AddRange(new Control[] { all, none, invert, fromCurrent, _paused });
+        tools.Controls.AddRange(new Control[] { all, none, invert, fromCurrent, _paused, _followChk });
 
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 56, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(12, 10, 12, 8), BackColor = Theme.Surface };
         var ok = new ModernButton("Ajouter à la file", Glyph.Download, Theme.Green, 36);
@@ -328,6 +347,7 @@ public sealed class AboutForm : ThemedForm
                    "Ctrl+P\tTout mettre en pause / reprendre\n" +
                    "Ctrl+L\tAller à la barre d'adresse\n" +
                    "Ctrl+O\tOuvrir le dossier PDF\n" +
+                   "Ctrl+B\tBibliothèque et séries suivies\n" +
                    "Ctrl+,\tParamètres\n" +
                    "Espace\tPause / reprise des tâches sélectionnées\n" +
                    "Suppr\tRetirer (Maj+Suppr = avec le fichier)\n" +

@@ -15,11 +15,15 @@ public static class AppPaths
     public static string Queue => Path.Combine(Data, "download-queue.json");
     public static string Settings => Path.Combine(Data, "settings.json");
     public static string PageCache => Path.Combine(Data, "PageCache");
+    public static string Covers => Path.Combine(Data, "Covers");
+    public static string Library => Path.Combine(Data, "library.json");
+    public static string UserSources => Path.Combine(Data, "sources.json");
 
     public static void Ensure()
     {
         Directory.CreateDirectory(Data);
         Directory.CreateDirectory(WebViewData);
         Directory.CreateDirectory(PageCache);
+        Directory.CreateDirectory(Covers);
     }
 }

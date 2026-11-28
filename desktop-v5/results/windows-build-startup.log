@@ -1,8 +1,0 @@
-﻿
-===== START 2026-11-28 09:46:02 =====
-[09:46:02.273] BOOT: BaseDir=D:\a\Pdf\Pdf\build\
-[09:46:02.279] BOOT: OS=Microsoft Windows NT 10.0.26100.0; 64bit=True/True; .NET=8.0.34
-[09:46:02.488] BOOT: V5 démarrage
-[09:46:03.373] INIT: MainForm V5 visible
-[09:46:03.398] WEBVIEW2: Runtime=157.0.4341.60
-[09:46:26.203] JOB: #5 https://example.com/ : Extraction insuffisante : 0 page(s)
