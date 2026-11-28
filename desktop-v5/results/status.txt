@@ -1,2 +1,0 @@
-windows-build : vivant=True code=-
-prebuilt : vivant=True code=-

@@ -39,6 +39,7 @@ public sealed class DownloadManager : IDisposable
     private int _savedSinceDrain;
     private int _errorsSinceDrain;
     private volatile bool _disposing;
+    private volatile bool _restored;
 
     public BandwidthLimiter Limiter { get; } = new();
     public long TotalBytes => Interlocked.Read(ref _totalBytes);
@@ -63,8 +64,11 @@ public sealed class DownloadManager : IDisposable
             AllowAutoRedirect = true
         };
         _http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        ApplySettings();
+        // IMPORTANT : restaurer la file AVANT toute sauvegarde (sinon le fichier serait écrasé par une file vide)
         RestoreQueue();
+        _restored = true;
+        _settings.Normalize();
+        Limiter.BytesPerSecond = (long)_settings.SpeedLimitKBps * 1024;
         _scheduler = Task.Run(SchedulerLoopAsync);
     }
 
@@ -690,7 +694,7 @@ public sealed class DownloadManager : IDisposable
 
     public void Persist(bool force)
     {
-        if (_disposing) return;
+        if (_disposing || !_restored) return;
         long now = Environment.TickCount64;
         if (!force && now - Interlocked.Read(ref _lastPersistTicks) < 1000) return;
         Interlocked.Exchange(ref _lastPersistTicks, now);

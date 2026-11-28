@@ -19,17 +19,16 @@ public sealed class QueueListView : ListView
         VirtualMode = true;
         MultiSelect = true;
         HeaderStyle = ColumnHeaderStyle.Nonclickable;
-        Columns.Add("#", 42);
-        Columns.Add("Chapitre", 230);
-        Columns.Add("État", 112);
-        Columns.Add("Progression", 150);
-        Columns.Add("Vitesse", 78);
-        Columns.Add("Reste", 70);
+        Columns.Add("#", 34);
+        Columns.Add("Chapitre", 200);
+        Columns.Add("État", 104);
+        Columns.Add("Progression", 118);
+        Columns.Add("Débit / reste", 92);
         SmallImageList = new ImageList { ImageSize = new Size(1, (int)(36 * Theme.DpiScale)) }; // hauteur de ligne
         RetrieveVirtualItem += (_, e) =>
         {
             var j = e.ItemIndex < _items.Count ? _items[e.ItemIndex] : null;
-            e.Item = new ListViewItem(new[] { j?.Id.ToString() ?? "", j?.DisplayName ?? "", "", "", "", "" }) { Tag = j?.Id };
+            e.Item = new ListViewItem(new[] { j?.Id.ToString() ?? "", j?.DisplayName ?? "", "", "", "" }) { Tag = j?.Id };
         };
         DrawColumnHeader += OnDrawHeader;
         DrawSubItem += OnDrawSubItem;
@@ -77,10 +76,10 @@ public sealed class QueueListView : ListView
 
     private void FitColumns()
     {
-        if (Columns.Count < 6) return;
-        int fixedW = Columns[0].Width + Columns[2].Width + Columns[3].Width + Columns[4].Width + Columns[5].Width;
-        int w = ClientSize.Width - fixedW - 4;
-        Columns[1].Width = Math.Max(140, w);
+        if (Columns.Count < 5) return;
+        int fixedW = Columns[0].Width + Columns[2].Width + Columns[3].Width + Columns[4].Width;
+        int w = ClientSize.Width - fixedW - SystemInformation.VerticalScrollBarWidth - 2;
+        Columns[1].Width = Math.Max(120, w);
     }
 
     private void OnDrawHeader(object? sender, DrawListViewColumnHeaderEventArgs e)
@@ -147,11 +146,14 @@ public sealed class QueueListView : ListView
                     break;
                 }
             case 4:
-                TextRenderer.DrawText(g, j.SpeedMbps > 0.005 ? (j.SpeedMbps >= 1 ? $"{j.SpeedMbps:0.0} Mo/s" : $"{j.SpeedMbps * 1024:0} Ko/s") : "—", Theme.Small, r, Theme.Muted, flags);
-                break;
-            case 5:
-                TextRenderer.DrawText(g, Theme.FormatEta(j.Eta), Theme.Small, r, Theme.Muted, flags);
-                break;
+                {
+                    string speed = j.SpeedMbps > 0.005 ? (j.SpeedMbps >= 1 ? $"{j.SpeedMbps:0.0} Mo/s" : $"{j.SpeedMbps * 1024:0} Ko/s") : "—";
+                    var t2 = new Rectangle(r.X, r.Y + 2, r.Width, r.Height / 2);
+                    var b2 = new Rectangle(r.X, r.Y + r.Height / 2 - 1, r.Width, r.Height / 2);
+                    TextRenderer.DrawText(g, speed, Theme.Small, t2, Theme.Text, TextFormatFlags.Bottom | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+                    TextRenderer.DrawText(g, j.Eta.HasValue ? "reste " + Theme.FormatEta(j.Eta) : "", Theme.Small, b2, Theme.Muted, TextFormatFlags.Top | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+                    break;
+                }
         }
     }
 }

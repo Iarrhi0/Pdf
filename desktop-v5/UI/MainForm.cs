@@ -96,7 +96,7 @@ public sealed class MainForm : ThemedForm
         var back = IconBtn(Glyph.Back, "Page précédente (Alt+←)", () => { if (_browser.CanGoBack) _browser.GoBack(); });
         var fwd = IconBtn(Glyph.Forward, "Page suivante (Alt+→)", () => { if (_browser.CanGoForward) _browser.GoForward(); });
         var reload = IconBtn(Glyph.Refresh, "Recharger (F5)", () => _browser.Reload());
-        var home = IconBtn(Glyph.Home, "Accueil (réglable dans Paramètres ou le menu Favoris)", () => Navigate(string.IsNullOrWhiteSpace(_settings.HomeUrl) ? "about:blank" : _settings.HomeUrl));
+        var home = IconBtn(Glyph.Home, "Accueil (réglable dans Paramètres ou le menu Favoris)", () => { if (string.IsNullOrWhiteSpace(_settings.HomeUrl)) ShowStartPage(); else Navigate(_settings.HomeUrl); });
         var urlBox = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(12, 8, 10, 4), Margin = new Padding(6, 3, 6, 3), Height = 34 };
         urlBox.Controls.Add(_url);
         var go = new ModernButton("Ouvrir", Glyph.Go, Theme.Accent);
@@ -163,7 +163,6 @@ public sealed class MainForm : ThemedForm
         var global = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, BackColor = Theme.Surface, Padding = new Padding(0, 2, 0, 2) };
         global.Controls.AddRange(new Control[]
         {
-            SmallBtn("Tout reprendre", Glyph.Play, () => _downloads?.ResumeAll(), "Reprend toutes les tâches en pause"),
             SmallBtn("Tout arrêter", Glyph.Stop, () => _downloads?.StopAll(), "Arrête tout (les pages déjà reçues sont gardées)"),
             SmallBtn("Réessayer erreurs", Glyph.Retry, () => _downloads?.RetryErrors(), "Relance les tâches en erreur"),
             SmallBtn("Effacer terminés", Glyph.Clear, () => _downloads?.ClearFinished(), "Retire de la liste les chapitres terminés (les PDF restent)")
@@ -306,7 +305,7 @@ public sealed class MainForm : ThemedForm
             core.Settings.UserAgent = RendererPool.AndroidUserAgent;
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
-            core.SourceChanged += (_, _) => BeginInvoke(new Action(() => { if (!_url.Focused) _url.Text = _browser.Source?.ToString() ?? ""; UpdateStar(); }));
+            core.SourceChanged += (_, _) => BeginInvoke(new Action(() => { string src = _browser.Source?.ToString() ?? ""; if (!_url.Focused) _url.Text = src.StartsWith("about:") || src.StartsWith("data:") ? "" : src; UpdateStar(); }));
             core.NavigationStarting += (_, _) => BeginInvoke(new Action(() => _header.SetStatus("Chargement…", Theme.Orange)));
             core.NavigationCompleted += (_, e) => BeginInvoke(new Action(() =>
             {
@@ -328,7 +327,7 @@ public sealed class MainForm : ThemedForm
             };
             if (_settings.BlockAds) InstallAdBlock(core, env);
 
-            Navigate(string.IsNullOrWhiteSpace(_settings.HomeUrl) ? "about:blank" : _settings.HomeUrl);
+            if (string.IsNullOrWhiteSpace(_settings.HomeUrl)) ShowStartPage(); else Navigate(_settings.HomeUrl);
 
             _header.SetStatus("Préparation des moteurs d'analyse…", Theme.Orange);
             _renderers = new RendererPool(this, _settings.RendererCount, env);
@@ -362,6 +361,29 @@ public sealed class MainForm : ThemedForm
             _header.SetStatus("Initialisation impossible", Theme.Red);
             MessageBox.Show(this, ex.Message + "\n\nJournal : " + StartupLogger.LogFile, "Chapter Search PDF V5", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private void ShowStartPage()
+    {
+        if (_browser.CoreWebView2 == null) return;
+        string favs = string.Join("", _settings.Favorites.Take(8).Select(f =>
+            $"<a class='fav' href='{System.Net.WebUtility.HtmlEncode(f.Url)}'>★ {System.Net.WebUtility.HtmlEncode(Trim(f.Name, 48))}</a>"));
+        string html = @"<!doctype html><html lang='fr'><meta charset='utf-8'><style>
+body{margin:0;font-family:'Segoe UI',sans-serif;background:radial-gradient(circle at 30% 10%,#1b1f4a,#080c16 60%);color:#e8ecf7;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.c{max-width:620px;padding:32px;text-align:center}h1{font-weight:600;font-size:30px;margin:12px 0 4px}
+.s{color:#8a96b5;margin-bottom:28px}.g{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left}
+.t{background:#131b2e;border:1px solid #24304c;border-radius:12px;padding:14px}.t b{display:block;margin-bottom:4px}
+.t span{color:#8a96b5;font-size:13px}.k{background:#24304c;border-radius:5px;padding:1px 6px;font-size:12px}
+.fav{display:inline-block;margin:6px 4px;padding:8px 12px;border-radius:18px;background:#1b253d;color:#cfd6ff;text-decoration:none;font-size:13px}
+.logo{width:84px;height:84px;border-radius:20px;background:linear-gradient(135deg,#4865ff,#8b3dff);display:inline-flex;align-items:center;justify-content:center;font-size:40px}
+</style><div class='c'><div class='logo'>📖</div><h1>Chapter Search PDF</h1><div class='s'>V5 • By Iarrhi</div>
+<div class='g'>
+<div class='t'><b>🔎 Chercher une série</b><span>Tape son nom dans la barre d'adresse puis Entrée, ou <span class='k'>Ctrl+F</span></span></div>
+<div class='t'><b>📄 Un chapitre</b><span>Ouvre-le puis <span class='k'>Ctrl+D</span> ou « PDF du chapitre »</span></div>
+<div class='t'><b>📚 Toute la série</b><span>Page de la série puis « Analyser la série » <span class='k'>Ctrl+E</span></span></div>
+<div class='t'><b>⏸ Pause / reprise</b><span>Sélectionne une tâche puis <span class='k'>Espace</span>, ou <span class='k'>Ctrl+P</span> pour tout</span></div>
+</div><div style='margin-top:22px'>FAVS</div></div></html>";
+        _browser.CoreWebView2.NavigateToString(html.Replace("FAVS", favs));
     }
 
     private static readonly string[] AdPatterns =
