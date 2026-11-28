@@ -1,0 +1,450 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using EpisodeSearchVideo.Models;
+
+namespace EpisodeSearchVideo.Services;
+
+/// <summary>File de téléchargement vidéo : priorités, pause/reprise réelles, reprise après fermeture, réessais, limite de vitesse.</summary>
+public sealed class DownloadManager : IDisposable
+{
+    private readonly AppSettings _settings;
+    private readonly EpisodeResolver _resolver;
+    private readonly Tools _tools;
+    private readonly Func<string, Task<string>> _cookies;
+    private readonly string _userAgent;
+    private readonly object _gate = new();
+    private readonly List<DownloadJob> _jobs = new();
+    private readonly ConcurrentDictionary<int, Task> _active = new();
+    private readonly HttpClient _http;
+    private readonly CancellationTokenSource _life = new();
+    private readonly Task _scheduler;
+    private int _nextId = 1;
+    private long _totalBytes, _lastPersist, _lastNotify;
+    private bool _wasBusy, _restored, _disposing;
+    private int _savedSinceDrain, _errorsSinceDrain;
+
+    public BandwidthLimiter Limiter { get; } = new();
+    public long TotalBytes => Interlocked.Read(ref _totalBytes);
+    public event Action? Changed;
+    public event Action<DownloadJob>? JobSaved;
+    public event Action<int, int>? QueueDrained;
+
+    public DownloadManager(AppSettings settings, EpisodeResolver resolver, Tools tools, Func<string, Task<string>> cookies, string userAgent)
+    {
+        _settings = settings; _resolver = resolver; _tools = tools; _cookies = cookies; _userAgent = userAgent;
+        var handler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
+            MaxConnectionsPerServer = 64,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            ConnectTimeout = TimeSpan.FromSeconds(20),
+            UseCookies = false
+        };
+        _http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        RestoreQueue();
+        _restored = true;
+        ApplySettings();
+        _scheduler = Task.Run(SchedulerAsync);
+    }
+
+    public void ApplySettings()
+    {
+        _settings.Normalize();
+        Limiter.BytesPerSecond = (long)_settings.SpeedLimitKBps * 1024;
+        Notify(true);
+    }
+
+    public IReadOnlyList<DownloadJob> Snapshot() { lock (_gate) return _jobs.Where(j => j.State != JobState.Removed).OrderBy(j => j.Order).ThenBy(j => j.Id).ToList(); }
+    public DownloadJob? Find(int id) { lock (_gate) return _jobs.FirstOrDefault(j => j.Id == id); }
+
+    public (int Active, int Queued, int Paused, int Saved, int Errors) Counts()
+    {
+        var s = Snapshot();
+        return (s.Count(j => j.State.IsRunning()), s.Count(j => j.State == JobState.Queued), s.Count(j => j.State == JobState.Paused), s.Count(j => j.State == JobState.Saved), s.Count(j => j.State == JobState.Error));
+    }
+
+    /// <summary>Ajoute un épisode (page) ou un flux déjà capturé.</summary>
+    public int Add(IEnumerable<(string Url, string Series, string Title, double? Number, MediaInfo? Media)> items, int quality, bool? paused = null)
+    {
+        bool p = paused ?? _settings.StartPaused;
+        int added = 0;
+        lock (_gate)
+        {
+            double order = _jobs.Count == 0 ? 0 : _jobs.Max(j => j.Order);
+            foreach (var it in items)
+            {
+                if (!Uri.TryCreate(it.Url, UriKind.Absolute, out var u)) continue;
+                string media = it.Media?.Url ?? "";
+                if (_jobs.Any(j => j.State != JobState.Removed && (string.Equals(j.Url, u.AbsoluteUri, StringComparison.OrdinalIgnoreCase) && j.MediaUrl == media))) continue;
+                _jobs.Add(new DownloadJob
+                {
+                    Id = _nextId++, Url = u.AbsoluteUri, Series = UrlTools.Sanitize(it.Series), Title = UrlTools.Sanitize(it.Title), Number = it.Number,
+                    MediaUrl = media, Kind = it.Media?.Kind ?? MediaKind.Unknown, Referer = it.Media?.Referer ?? "",
+                    Quality = quality, QualityLabel = AppSettings.QualityText(quality),
+                    State = p ? JobState.Paused : JobState.Queued, ResumeState = JobState.Queued, Phase = p ? "En pause" : "En attente", Order = ++order
+                });
+                added++;
+            }
+        }
+        Notify(true);
+        return added;
+    }
+
+    // ───────── contrôles ─────────
+
+    public void Pause(int id)
+    {
+        var j = Find(id); if (j == null) return;
+        if (j.State == JobState.Queued) { j.ResumeState = JobState.Queued; j.State = JobState.Paused; j.Phase = "En pause"; }
+        else if (j.State.IsRunning()) { j.PauseGate.Pause(); j.ResumeState = j.State; j.State = JobState.Paused; j.SpeedBps = 0; j.Phase = $"En pause • {(int)(j.Progress * 100)} %"; }
+        Notify(true);
+    }
+
+    public void Resume(int id)
+    {
+        var j = Find(id); if (j == null) return;
+        if (j.State == JobState.Paused)
+        {
+            j.PauseGate.Resume();
+            if (_active.ContainsKey(id) && j.ResumeState.IsRunning()) { j.State = j.ResumeState; j.Phase = "Reprise…"; }
+            else { j.State = JobState.Queued; j.Phase = "En attente"; }
+        }
+        else if (j.State is JobState.Stopped or JobState.Error) { Requeue(j, false); j.Phase = "En attente • reprise"; }
+        Notify(true);
+    }
+
+    public void Stop(int id)
+    {
+        var j = Find(id); if (j == null || j.State is JobState.Saved or JobState.Removed or JobState.Stopped) return;
+        j.Generation++; try { j.Cancellation.Cancel(); } catch { }
+        j.PauseGate.Resume(); j.State = JobState.Stopped; j.SpeedBps = 0; j.Phase = "Arrêté • reprise possible";
+        Notify(true);
+    }
+
+    public void Retry(int id) { var j = Find(id); if (j == null) return; Requeue(j, true); j.Phase = "En attente • nouveau départ"; Notify(true); }
+
+    public void Remove(int id, bool deleteFile = false)
+    {
+        var j = Find(id); if (j == null) return;
+        j.Generation++; try { j.Cancellation.Cancel(); } catch { }
+        j.PauseGate.Resume(); j.State = JobState.Removed;
+        string work = WorkDir(j), target = j.Target;
+        (_active.TryGetValue(id, out var t) ? t : Task.CompletedTask).ContinueWith(_ =>
+        {
+            TryDelete(work);
+            if (deleteFile && target.Length > 0) { try { File.Delete(target); } catch { } }
+        });
+        Notify(true);
+    }
+
+    public void MoveToTop(IEnumerable<int> ids)
+    {
+        var set = ids.ToHashSet();
+        lock (_gate)
+        {
+            double min = _jobs.Count == 0 ? 0 : _jobs.Min(j => j.Order);
+            foreach (var j in _jobs.Where(j => set.Contains(j.Id)).OrderByDescending(j => j.Order)) j.Order = --min;
+        }
+        Notify(true);
+    }
+
+    public void MoveBy(int id, int delta)
+    {
+        lock (_gate)
+        {
+            var list = _jobs.Where(j => j.State != JobState.Removed).OrderBy(j => j.Order).ThenBy(j => j.Id).ToList();
+            int i = list.FindIndex(j => j.Id == id), k = i + delta;
+            if (i < 0 || k < 0 || k >= list.Count) return;
+            (list[i].Order, list[k].Order) = (list[k].Order, list[i].Order);
+        }
+        Notify(true);
+    }
+
+    public void PauseAll() { foreach (var j in Snapshot().Where(x => x.State == JobState.Queued || x.State.IsRunning())) Pause(j.Id); }
+    public void ResumeAll() { foreach (var j in Snapshot().Where(x => x.State == JobState.Paused)) Resume(j.Id); }
+    public void StopAll() { foreach (var j in Snapshot().Where(x => x.State is JobState.Queued or JobState.Paused || x.State.IsRunning())) Stop(j.Id); }
+    public void RetryErrors() { foreach (var j in Snapshot().Where(x => x.State == JobState.Error)) Resume(j.Id); }
+    public void ClearFinished() { foreach (var j in Snapshot().Where(x => x.State == JobState.Saved)) Remove(j.Id); }
+
+    // ───────── planificateur ─────────
+
+    private async Task SchedulerAsync()
+    {
+        while (!_life.IsCancellationRequested)
+        {
+            try
+            {
+                List<DownloadJob> start; bool busy;
+                lock (_gate)
+                {
+                    int running = _active.Keys.Count(id => _jobs.FirstOrDefault(j => j.Id == id) is { State: not JobState.Paused });
+                    int free = _settings.MaxParallel - running;
+                    start = free <= 0 ? new() : _jobs.Where(j => j.State == JobState.Queued && !_active.ContainsKey(j.Id)).OrderBy(j => j.Order).Take(free).ToList();
+                    foreach (var j in start) { j.State = JobState.Render; j.Phase = "Démarrage…"; }
+                    busy = _jobs.Any(j => j.State == JobState.Queued || j.State.IsRunning());
+                }
+                foreach (var j in start)
+                {
+                    int gen = j.Generation;
+                    var t = Task.Run(() => RunAsync(j, gen));
+                    _active[j.Id] = t;
+                    _ = t.ContinueWith(_ => { _active.TryRemove(j.Id, out Task? _); Notify(true); });
+                }
+                if (_wasBusy && !busy && _active.IsEmpty && (_savedSinceDrain + _errorsSinceDrain) > 0)
+                {
+                    int s = _savedSinceDrain, e = _errorsSinceDrain; _savedSinceDrain = _errorsSinceDrain = 0;
+                    try { QueueDrained?.Invoke(s, e); } catch { }
+                }
+                _wasBusy = busy || !_active.IsEmpty;
+                await Task.Delay(200, _life.Token);
+            }
+            catch (OperationCanceledException) { break; }
+            catch (Exception ex) { StartupLogger.Log("SCHEDULER", ex); await Task.Delay(500); }
+        }
+    }
+
+    private async Task RunAsync(DownloadJob job, int gen)
+    {
+        var token = job.Cancellation.Token;
+        try
+        {
+            await job.PauseGate.WaitAsync(token);
+            string folder = _settings.FolderPerSeries ? Path.Combine(_settings.DownloadFolder, UrlTools.Sanitize(job.Series)) : _settings.DownloadFolder;
+            Directory.CreateDirectory(folder);
+            string baseName = UrlTools.Sanitize(_settings.FileNameTemplate
+                .Replace("{serie}", job.Series, StringComparison.OrdinalIgnoreCase)
+                .Replace("{titre}", job.Title, StringComparison.OrdinalIgnoreCase)
+                .Replace("{numero}", job.Number?.ToString("00") ?? "", StringComparison.OrdinalIgnoreCase)
+                .Replace("{qualite}", job.QualityLabel, StringComparison.OrdinalIgnoreCase));
+            if (baseName.StartsWith(job.Series + " - " + job.Series, StringComparison.OrdinalIgnoreCase)) baseName = baseName[(job.Series.Length + 3)..];
+            string targetNoExt = Path.Combine(folder, baseName);
+            if (_settings.SkipExisting)
+            {
+                var existing = new[] { ".mp4", ".ts", ".mkv", ".webm" }.Select(e => targetNoExt + e).FirstOrDefault(File.Exists);
+                if (existing != null) { job.Target = existing; job.FinishedAt = DateTime.Now; Set(job, gen, JobState.Saved, "Déjà présent • ignoré"); return; }
+            }
+
+            // 1) trouver le flux si besoin
+            if (string.IsNullOrEmpty(job.MediaUrl) || job.Kind == MediaKind.Unknown) await ResolveAsync(job, gen, token);
+
+            string cookie = "";
+            try { cookie = await _cookies(job.MediaUrl.Length > 0 ? job.MediaUrl : job.Url); } catch { }
+            string work = WorkDir(job);
+            Directory.CreateDirectory(work);
+            var ctx = new DownloadContext
+            {
+                Job = job, Http = _http, Limiter = Limiter, Connections = _settings.Connections, WorkDir = work, Token = token, Cookie = cookie, UserAgent = _userAgent,
+                OnBytes = n => Interlocked.Add(ref _totalBytes, n),
+                Notify = () => NotifyThrottled()
+            };
+
+            Set(job, gen, JobState.Download, $"Téléchargement • {job.Kind} • {job.QualityLabel}");
+            string final;
+            try
+            {
+                final = await Download(job, ctx, targetNoExt);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or InvalidDataException && !token.IsCancellationRequested && job.Kind != MediaKind.YtDlp)
+            {
+                // lien expiré ou capture incomplète : nouvelle recherche du flux puis 2e essai (yt-dlp en dernier recours)
+                Set(job, gen, JobState.Render, "Lien expiré • nouvelle recherche…");
+                job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.ReceivedBytes = 0; job.TotalBytes = 0;
+                TryDelete(work); Directory.CreateDirectory(work);
+                await ResolveAsync(job, gen, token);
+                Set(job, gen, JobState.Download, $"Téléchargement • {job.Kind} • {job.QualityLabel}");
+                final = await Download(job, ctx, targetNoExt);
+            }
+
+            EnsureGen(job, gen);
+            job.Target = final;
+            TryDelete(work);
+            job.SpeedBps = 0; job.Connections = 0; job.FinishedAt = DateTime.Now; job.Error = "";
+            if (job.TotalBytes <= 0) job.TotalBytes = job.ReceivedBytes = new FileInfo(final).Length;
+            Set(job, gen, JobState.Saved, $"Terminé • {Path.GetExtension(final).TrimStart('.').ToUpperInvariant()} • {job.QualityLabel}");
+            Interlocked.Increment(ref _savedSinceDrain);
+            try { JobSaved?.Invoke(job); } catch { }
+        }
+        catch (OperationCanceledException)
+        {
+            if (job.Generation == gen && job.State != JobState.Removed) { job.State = JobState.Stopped; job.Phase = "Arrêté"; Notify(true); }
+        }
+        catch (Exception ex)
+        {
+            if (job.Generation != gen || job.State == JobState.Removed) return;
+            job.SpeedBps = 0;
+            bool fatal = ex is ProtectedMediaException or NeedToolException;
+            if (!fatal && job.AutoRetries < _settings.AutoRetry && !_life.IsCancellationRequested)
+            {
+                job.AutoRetries++;
+                job.Error = ex.Message;
+                job.Phase = $"Erreur • nouvel essai {job.AutoRetries}/{_settings.AutoRetry} dans 5 s";
+                Notify(true);
+                try { await Task.Delay(5000, token); } catch { }
+                if (job.Generation == gen && job.State.IsRunning()) { job.State = JobState.Queued; job.Phase = "En attente • nouvel essai"; Notify(true); }
+                return;
+            }
+            job.Error = ex.Message; job.State = JobState.Error; job.Phase = "Erreur";
+            Interlocked.Increment(ref _errorsSinceDrain);
+            StartupLogger.Log("JOB", $"#{job.Id} {job.Url} : {ex.Message}");
+            Notify(true);
+        }
+    }
+
+    private async Task<string> Download(DownloadJob job, DownloadContext ctx, string targetNoExt)
+    {
+        switch (job.Kind)
+        {
+            case MediaKind.Hls:
+                try { return await HlsDownloader.RunAsync(ctx, job.MediaUrl, targetNoExt, _tools, _settings.RemuxToMp4); }
+                catch (NotSupportedException) when (_tools.YtDlp != null) { job.Kind = MediaKind.YtDlp; return await YtDlpDownloader.RunAsync(ctx, job.MediaUrl, targetNoExt, _tools, _settings.SpeedLimitKBps); }
+            case MediaKind.Direct:
+                {
+                    string ext = Path.GetExtension(new Uri(job.MediaUrl).AbsolutePath).ToLowerInvariant();
+                    if (ext is not (".mp4" or ".webm" or ".mkv" or ".mov")) ext = ".mp4";
+                    if (job.QualityLabel is "" or "Meilleure") { int h = UrlTools.QualityIn(job.MediaUrl); if (h > 0) job.QualityLabel = h + "p"; }
+                    return await SegmentedDownloader.RunAsync(ctx, job.MediaUrl, targetNoExt + ext);
+                }
+            case MediaKind.Dash:
+            case MediaKind.YtDlp:
+            default:
+                return await YtDlpDownloader.RunAsync(ctx, string.IsNullOrEmpty(job.MediaUrl) ? job.Url : job.MediaUrl, targetNoExt, _tools, _settings.SpeedLimitKBps);
+        }
+    }
+
+    private async Task ResolveAsync(DownloadJob job, int gen, CancellationToken token)
+    {
+        // lien direct collé (mp4 / m3u8) : rien à chercher
+        string path = new Uri(job.Url).AbsolutePath.ToLowerInvariant();
+        if (path.EndsWith(".m3u8")) { job.MediaUrl = job.Url; job.Kind = MediaKind.Hls; return; }
+        if (path.EndsWith(".mp4") || path.EndsWith(".webm") || path.EndsWith(".mkv")) { job.MediaUrl = job.Url; job.Kind = MediaKind.Direct; return; }
+        if (path.EndsWith(".mpd")) { job.MediaUrl = job.Url; job.Kind = MediaKind.Dash; return; }
+
+        Set(job, gen, JobState.Render, "Recherche de la vidéo sur la page…");
+        var found = await _resolver.ResolveAsync(job.Url, token);
+        EnsureGen(job, gen);
+        var pick = MediaSniffer.Pick(found, job.Quality);
+        if (pick != null)
+        {
+            job.MediaUrl = pick.Url; job.Kind = pick.Kind; job.Referer = pick.Referer;
+            Set(job, gen, JobState.Engine5, $"Vidéo trouvée • {pick.Label}");
+            return;
+        }
+        if (_tools.YtDlp != null) { job.MediaUrl = ""; job.Kind = MediaKind.YtDlp; Set(job, gen, JobState.Engine5, "Passage par yt-dlp…"); return; }
+        throw new NeedToolException("Aucune vidéo détectée. Lance l'épisode dans le navigateur puis « Télécharger la vidéo », ou installe yt-dlp (Paramètres).");
+    }
+
+    // ───────── utilitaires ─────────
+
+    private static string WorkDir(DownloadJob j) => Path.Combine(AppPaths.Parts, Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(j.Url + "|" + j.Quality)), 0, 8));
+    private static void TryDelete(string dir) { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { } }
+
+    private void Requeue(DownloadJob j, bool reset)
+    {
+        j.Generation++; try { j.Cancellation.Cancel(); } catch { }
+        j.Cancellation = new CancellationTokenSource(); j.PauseGate.Resume();
+        j.Error = ""; j.SpeedBps = 0; j.AutoRetries = 0;
+        if (reset)
+        {
+            string w = WorkDir(j);
+            (_active.TryGetValue(j.Id, out var t) ? t : Task.CompletedTask).ContinueWith(_ => TryDelete(w)).Wait(3000);
+            j.ReceivedBytes = j.TotalBytes = 0; j.Segments = j.SegmentsDone = 0; j.MediaUrl = ""; j.Kind = MediaKind.Unknown; j.Target = "";
+        }
+        j.State = JobState.Queued;
+    }
+
+    private void Set(DownloadJob j, int gen, JobState state, string phase)
+    {
+        EnsureGen(j, gen);
+        if (j.PauseGate.IsPaused && state.IsRunning()) { j.ResumeState = state; j.State = JobState.Paused; j.Phase = "En pause • " + phase; }
+        else { j.State = state; j.Phase = phase; }
+        Notify(true);
+    }
+
+    private static void EnsureGen(DownloadJob j, int gen) { if (j.Generation != gen) throw new OperationCanceledException(); }
+
+    private void NotifyThrottled()
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastNotify) < 300) return;
+        Interlocked.Exchange(ref _lastNotify, now);
+        Notify(false);
+    }
+
+    private void Notify(bool force)
+    {
+        Persist(false);
+        try { Changed?.Invoke(); } catch { }
+    }
+
+    public void Persist(bool force)
+    {
+        if (_disposing || !_restored) return;
+        long now = Environment.TickCount64;
+        if (!force && now - Interlocked.Read(ref _lastPersist) < 1000) return;
+        Interlocked.Exchange(ref _lastPersist, now);
+        try
+        {
+            List<object> list;
+            lock (_gate)
+                list = _jobs.Where(j => j.State != JobState.Removed).Select(j => (object)new
+                {
+                    j.Id, j.Series, j.Title, j.Number, j.Url, j.MediaUrl, Kind = j.Kind.ToString(), j.Referer, j.Quality, j.QualityLabel,
+                    State = j.State.ToString(), j.Error, j.ReceivedBytes, j.TotalBytes, j.Target, j.Order, j.AddedAt
+                }).ToList();
+            Directory.CreateDirectory(AppPaths.Data);
+            File.WriteAllText(AppPaths.Queue + ".tmp", JsonSerializer.Serialize(new { nextId = _nextId, jobs = list }));
+            File.Move(AppPaths.Queue + ".tmp", AppPaths.Queue, true);
+        }
+        catch { }
+    }
+
+    private void RestoreQueue()
+    {
+        try
+        {
+            if (!File.Exists(AppPaths.Queue)) return;
+            using var doc = JsonDocument.Parse(File.ReadAllText(AppPaths.Queue));
+            var root = doc.RootElement;
+            if (root.TryGetProperty("nextId", out var n) && n.TryGetInt32(out int ni)) _nextId = ni;
+            foreach (var e in root.GetProperty("jobs").EnumerateArray())
+            {
+                string S(string k, string d = "") => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? d : d;
+                long L(string k) => e.TryGetProperty(k, out var v) && v.TryGetInt64(out long x) ? x : 0;
+                Enum.TryParse(S("State", "Queued"), out JobState st);
+                if (st.IsRunning()) st = JobState.Queued;
+                Enum.TryParse(S("Kind", "Unknown"), out MediaKind kind);
+                var j = new DownloadJob
+                {
+                    Id = (int)L("Id"), Series = S("Series", "Vidéos"), Title = S("Title", "Vidéo"), Url = S("Url"), MediaUrl = S("MediaUrl"), Kind = kind, Referer = S("Referer"),
+                    Quality = (int)L("Quality"), QualityLabel = S("QualityLabel"), State = st, Phase = st.Label(), Error = S("Error"),
+                    ReceivedBytes = L("ReceivedBytes"), TotalBytes = L("TotalBytes"), Target = S("Target"),
+                    Order = e.TryGetProperty("Order", out var o) && o.TryGetDouble(out double od) ? od : _jobs.Count,
+                    Number = e.TryGetProperty("Number", out var nm) && nm.ValueKind == JsonValueKind.Number ? nm.GetDouble() : null
+                };
+                if (st == JobState.Saved && (j.Target.Length == 0 || !File.Exists(j.Target))) { j.State = JobState.Queued; j.Phase = "En attente"; }
+                if (j.Url.Length > 0) _jobs.Add(j);
+                _nextId = Math.Max(_nextId, j.Id + 1);
+            }
+        }
+        catch (Exception ex) { StartupLogger.Log("QUEUE", ex); }
+    }
+
+    public void Dispose()
+    {
+        Persist(true);
+        _disposing = true;
+        _life.Cancel();
+        foreach (var j in Snapshot()) { try { j.Cancellation.Cancel(); } catch { } }
+        _http.Dispose();
+    }
+}

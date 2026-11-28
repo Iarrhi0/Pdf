@@ -1,0 +1,32 @@
+name: Episode Search Video - test Windows
+on:
+  push:
+    branches: [episode-video-v1]
+    paths: ["episode-video-v1/**", ".github/workflows/episode-video-v1.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - name: Build Windows natif
+        run: dotnet build episode-video-v1/EpisodeSearchVideo.csproj -c Release -r win-x64
+      - name: Test installeur + téléchargements réels
+        shell: powershell
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch {}
+          $res = "episode-video-v1\results"; New-Item -ItemType Directory $res -Force | Out-Null
+          & .\episode-video-v1\test\smoke.ps1 -Setup (Resolve-Path episode-video-v1\Setup-test.exe).Path -Res (Resolve-Path $res).Path
+      - name: Résultats
+        if: always()
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f episode-video-v1/results
+          git commit -m "Résultats test [skip ci]"
+          git push origin HEAD:episode-video-v1
