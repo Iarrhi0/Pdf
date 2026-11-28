@@ -1,0 +1,108 @@
+name: Desktop V5 - build + test Windows
+
+on:
+  push:
+    branches: [desktop-v5]
+    paths: ["desktop-v5/**", ".github/workflows/desktop-v5.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build (Windows natif)
+        run: dotnet publish desktop-v5/ChapterSearchPdf.csproj -c Release -r win-x64 --self-contained false -o build
+
+      - name: Nettoyage LIGHT
+        shell: pwsh
+        run: |
+          Get-ChildItem build -Include *.pdb,*.xml -Recurse | Remove-Item -Force
+          Remove-Item build\Microsoft.Web.WebView2.Wpf.dll -ErrorAction SilentlyContinue
+          Expand-Archive desktop-v5\prebuilt-linux-x64.zip -DestinationPath prebuilt
+          "build: {0:N1} Mo" -f ((Get-ChildItem build -Recurse | Measure-Object Length -Sum).Sum/1MB)
+
+      - name: Test de lancement + captures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "resolution: $_" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $res = "desktop-v5\results"; Remove-Item $res -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory $res | Out-Null
+          function Shot($path) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()
+          }
+          function Seed() {
+            $d = "$env:LOCALAPPDATA\ChapterSearchPdfV5"; New-Item -ItemType Directory $d -Force | Out-Null
+            $pdfDir = "$env:USERPROFILE\Downloads\Chapter Search PDF\Kaiju"; New-Item -ItemType Directory $pdfDir -Force | Out-Null
+            Set-Content "$pdfDir\Kaiju - Chapitre 1.pdf" "%PDF-1.4 test"
+            $target = ("$pdfDir\Kaiju - Chapitre 1.pdf") -replace '\\','\\'
+            $json = @"
+          {"nextId":10,"jobs":[
+          {"Id":1,"Series":"One Piece","Title":"Chapitre 1100","Number":1100,"Url":"https://example.com/one-piece/chapitre-1100","State":"Paused","Page":12,"Pages":40,"ValidPages":12,"Order":1},
+          {"Id":2,"Series":"Solo Leveling","Title":"Chapitre 45","Number":45,"Url":"https://example.com/solo-leveling/chapter-45","State":"Error","Error":"HTTP 403","Order":2},
+          {"Id":3,"Series":"Blue Lock","Title":"Chapitre 250","Number":250,"Url":"https://example.com/blue-lock/chapitre-250","State":"Stopped","Page":5,"Pages":30,"Order":3},
+          {"Id":4,"Series":"Kaiju","Title":"Chapitre 1","Number":1,"Url":"https://example.com/kaiju/chapitre-1","State":"Saved","Page":20,"Pages":20,"ValidPages":20,"Target":"$target","Order":4},
+          {"Id":5,"Series":"Example","Title":"Chapitre 2","Number":2,"Url":"https://example.com/","State":"Queued","Order":5}
+          ]}
+          "@
+            Set-Content "$d\download-queue.json" $json -Encoding UTF8
+          }
+          function TestApp($dir, $name) {
+            Get-Process ChapterSearchPdfV5 -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep 2
+            Remove-Item "$env:LOCALAPPDATA\ChapterSearchPdfV5" -Recurse -Force -ErrorAction SilentlyContinue
+            Seed
+            $p = Start-Process "$dir\ChapterSearchPdfV5.exe" -WorkingDirectory $dir -PassThru
+            Start-Sleep 40
+            $alive = -not $p.HasExited
+            Shot "$res\$name-1-main.png"
+            if ($alive) {
+              $ws = New-Object -ComObject WScript.Shell
+              $null = $ws.AppActivate($p.Id); Start-Sleep 1
+              $ws.SendKeys('^,'); Start-Sleep 4; Shot "$res\$name-2-settings.png"
+              $ws.SendKeys('{ESC}'); Start-Sleep 2
+              $ws.SendKeys('^f'); Start-Sleep 4; Shot "$res\$name-3-search.png"
+              $ws.SendKeys('{ESC}'); Start-Sleep 2
+              $alive = -not $p.HasExited
+            }
+            $exit = if ($p.HasExited) { $p.ExitCode } else { "-" }
+            "$name : vivant=$alive code=$exit" | Add-Content "$res\status.txt"
+            Copy-Item "$env:LOCALAPPDATA\ChapterSearchPdfV5\Logs\startup.log" "$res\$name-startup.log" -ErrorAction SilentlyContinue
+            Copy-Item "$env:LOCALAPPDATA\ChapterSearchPdfV5\download-queue.json" "$res\$name-queue-after.json" -ErrorAction SilentlyContinue
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          }
+          TestApp (Resolve-Path build) "windows-build"
+          TestApp (Resolve-Path "prebuilt\Chapter-Search-PDF-V5-x64") "prebuilt"
+          Get-Content "$res\status.txt"
+
+      - name: Paquet Windows natif
+        shell: pwsh
+        run: Compress-Archive -Path build\* -DestinationPath desktop-v5\results\Chapter-Search-PDF-V5-x64-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-v5-results
+          path: desktop-v5/results
+
+      - name: Publier les résultats sur la branche
+        if: always()
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f desktop-v5/results
+          git commit -m "Résultats test Desktop V5 [skip ci]"
+          git push origin HEAD:desktop-v5
