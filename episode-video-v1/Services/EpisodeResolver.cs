@@ -60,6 +60,36 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
     private readonly List<Slot> _slots = new();
     private readonly SemaphoreSlim _free;
     private readonly Queue<Slot> _available = new();
+    private static readonly System.Net.Http.HttpClient Probe = new() { Timeout = TimeSpan.FromSeconds(15) };
+
+    /// <summary>Durée d'un flux HLS (en secondes) — une pub dure quelques secondes, un épisode plusieurs minutes.</summary>
+    private static async Task<double> HlsSeconds(MediaInfo m)
+    {
+        try
+        {
+            async Task<string> Get(string u)
+            {
+                using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, u);
+                if (m.Referer.Length > 0) req.Headers.TryAddWithoutValidation("Referer", m.Referer);
+                using var res = await Probe.SendAsync(req);
+                return await res.Content.ReadAsStringAsync();
+            }
+            string t = await Get(m.Url);
+            if (t.Contains("#EXT-X-STREAM-INF"))
+            {
+                var lines = t.Split('\n').Select(l => l.Trim()).ToList();
+                int i = lines.FindIndex(l => l.StartsWith("#EXT-X-STREAM-INF"));
+                string v = lines.Skip(i + 1).FirstOrDefault(l => l.Length > 0 && !l.StartsWith('#')) ?? "";
+                if (v.Length == 0) return 0;
+                t = await Get(new Uri(new Uri(m.Url), v).AbsoluteUri);
+            }
+            double s = 0;
+            foreach (var l in t.Split('\n'))
+                if (l.StartsWith("#EXTINF:") && double.TryParse(l[8..].Split(',')[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d)) s += d;
+            return s;
+        }
+        catch { return 0; }
+    }
 
     public EpisodeResolver(Control ui, CoreWebView2Environment env, int count = 2)
     {
@@ -149,19 +179,23 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             var start = DateTime.Now;
             DateTime? firstFound = null;
             int round = 0;
-            while ((DateTime.Now - start).TotalSeconds < 45)
+            var durations = new Dictionary<string, double>();
+            while ((DateTime.Now - start).TotalSeconds < 50)
             {
                 round++;
                 await Task.Delay(2000, token);
                 var found = s.Sniffer.Snapshot();
-                if (found.Count > 0)
+                // une vidéo n'est « trouvée » que si elle est assez longue : une pub de quelques secondes ne compte pas
+                foreach (var m in found.Where(m => m.Kind == MediaKind.Hls && !durations.ContainsKey(m.Url)).ToList())
+                    durations[m.Url] = await HlsSeconds(m);
+                bool good = found.Any(m => (m.Kind == MediaKind.Hls && durations.TryGetValue(m.Url, out double d) && d >= 45) || m.Kind == MediaKind.Dash || m.Size > 5_000_000);
+                if (good)
                 {
                     firstFound ??= DateTime.Now;
-                    bool good = found.Any(m => m.Kind == MediaKind.Hls || m.Kind == MediaKind.Dash || m.Size > 5_000_000);
-                    if (good && (DateTime.Now - firstFound.Value).TotalSeconds >= 3) break; // laisse le temps aux autres qualités
+                    if ((DateTime.Now - firstFound.Value).TotalSeconds >= 3) break; // laisse le temps aux autres qualités
                 }
-                // relance le lecteur dans la page et dans chaque iframe ; vrai clic sur le lecteur de temps en temps
-                bool clickPlayer = found.Count == 0 && (round == 1 || round % 3 == 0);
+                // relance le lecteur dans la page et dans chaque iframe ; vrai clic sur le lecteur tant que rien de valable
+                bool clickPlayer = !good && (round == 1 || round % 3 == 0);
                 await Ui(async () =>
                 {
                     try { await s.View.CoreWebView2.ExecuteScriptAsync(AutoPlayJs); } catch { }

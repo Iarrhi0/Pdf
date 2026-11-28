@@ -1,8 +1,0 @@
-﻿
-===== START 2026-11-28 13:36:08 =====
-[13:36:08.902] BOOT: BaseDir=C:\Users\runneradmin\AppData\Local\Programs\Episode Search Video\
-[13:36:08.906] BOOT: OS=Microsoft Windows NT 10.0.26100.0; 64bit=True/True; .NET=8.0.34
-[13:36:18.815] INIT: Prêt
-[13:37:37.248] JOB: #1 http://127.0.0.1:8765/index.html : Seul un flux de 2 s a été vu (pub). Lance la vraie vidéo puis réessaie.
-[13:37:37.250] JOB: #2 http://127.0.0.1:8765/index.html : Seul un flux de 2 s a été vu (pub). Lance la vraie vidéo puis réessaie.
-[13:38:53.096] JOB: #3 http://127.0.0.1:8765/index.html : Seul un flux de 2 s a été vu (pub). Lance la vraie vidéo puis réessaie.

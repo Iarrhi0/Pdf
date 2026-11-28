@@ -1,3 +1,0 @@
-﻿installeur code=0
-ffmpeg pret=True
-vivant=True
