@@ -23,7 +23,7 @@ Start-Sleep 2
 $env:ESV_URL="http://127.0.0.1:8765/index.html"; $env:ESV_AUTOSERIES="1"
 $p = Start-Process $exe -WorkingDirectory $inst -PassThru
 Start-Sleep 30; Shot "$Res\1.png"
-Start-Sleep 150; Shot "$Res\2.png"
+Start-Sleep 240; Shot "$Res\2.png"
 $log += "vivant=$(-not $p.HasExited)"
 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 Copy-Item "$data\download-queue.json" "$Res\queue.json" -ErrorAction SilentlyContinue

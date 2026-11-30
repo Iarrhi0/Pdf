@@ -39,8 +39,8 @@ open(os.path.join(root, 'index.html'), 'w', encoding='utf-8').write(f'''<!doctyp
 <div><a href="javascript:void(0)" class="fsctab" data-player="a">ServeurA</a> <a href="javascript:void(0)" class="fsctab" data-player="b">ServeurB</a></div>
 <div id="pl" style="width:640px;height:360px;background:#000"></div>
 <div style="display:flex;gap:20px"><div><div>VF</div><div class="list">{rows()}</div></div><div><div>VOSTFR</div><div class="list">{rows()}</div></div></div>
-<script>var cur=null,srv='a';function load(){if(!cur)return;document.getElementById('pl').innerHTML='<iframe src="http://127.0.0.1:8766/player.html?srv='+srv+'&ep='+cur+'" width=640 height=360></iframe>';}
-document.querySelectorAll('.fsctab').forEach(function(t){t.addEventListener('click',function(e){if(!e.isTrusted)return;srv=t.dataset.player;load();});});
+<script>var cur=null,srv='a';function load(){{if(!cur)return;document.getElementById('pl').innerHTML='<iframe src="http://127.0.0.1:8766/player.html?srv='+srv+'&ep='+cur+'" width=640 height=360></iframe>';}}
+document.querySelectorAll('.fsctab').forEach(function(t){{t.addEventListener('click',function(e){{if(!e.isTrusted)return;srv=t.dataset.player;load();}});}});
 fetch('/ad/index.m3u8');var popped=false;document.addEventListener('click',function(){{if(!popped){{popped=true;window.open('http://pub-popup.test/');}}}},true);
 document.querySelectorAll('.row').forEach(function(r){{r.addEventListener('click',function(e){{if(!e.isTrusted)return;var n=r.querySelector('.name').textContent.replace(/\\D/g,'');
 cur=n;load();}});}});</script></body></html>''')
