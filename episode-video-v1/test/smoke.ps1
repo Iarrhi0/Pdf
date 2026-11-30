@@ -8,6 +8,8 @@ $p = Start-Process $Setup -ArgumentList '/S' -PassThru -Wait
 $inst="$env:LOCALAPPDATA\Programs\Episode Search Video"; $exe="$inst\EpisodeSearchVideo.exe"
 $log += "installeur code=$($p.ExitCode)"
 $data="$env:LOCALAPPDATA\EpisodeSearchVideo"; $vids="$env:USERPROFILE\Videos\Episode Search Video"
+$log += "outils inclus : " + ((Get-ChildItem "$data\Tools" -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)=$([math]::Round($_.Length/1MB))Mo" }) -join ", ")
+$log += "aria2 : " + ((& "$data\Tools\aria2c.exe" --version 2>&1 | Select-Object -First 1))
 Remove-Item $data,$vids -Recurse -Force -ErrorAction SilentlyContinue
 # ffmpeg (comme le bouton « Installer ffmpeg » de l'appli)
 New-Item -ItemType Directory "$data\Tools" -Force | Out-Null

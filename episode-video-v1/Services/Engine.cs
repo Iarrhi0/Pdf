@@ -612,6 +612,8 @@ public sealed class Tools
     public string FfmpegPath => Path.Combine(AppPaths.Tools, "ffmpeg.exe");
     public string? YtDlp => File.Exists(YtDlpPath) ? YtDlpPath : null;
     public string? Ffmpeg => File.Exists(FfmpegPath) ? FfmpegPath : null;
+    public string Aria2cPath => Path.Combine(AppPaths.Tools, "aria2c.exe");
+    public string? Aria2c => File.Exists(Aria2cPath) ? Aria2cPath : null;
 
     public async Task InstallAsync(bool ffmpeg, IProgress<string> progress, CancellationToken token)
     {
@@ -706,6 +708,8 @@ public sealed class Tools
 
 public static class YtDlpDownloader
 {
+    // sortie aria2c : [#ab12 12MiB/350MiB(3%) CN:16 DL:4.2MiB ETA:1m]
+    private static readonly Regex Aria = new(@"\[#\w+\s+([\d.]+)([KMG]i?B)/([\d.]+)([KMG]i?B)\((\d+)%\)\s+CN:(\d+)(?:\s+DL:([\d.]+)([KMG]i?B))?", RegexOptions.Compiled);
     private static readonly Regex Progress = new(@"\[download\]\s+([\d.]+)%\s+of\s+~?\s*([\d.]+)\s*([KMG]i?B)(?:\s+at\s+([\d.]+)\s*([KMG]i?B)/s)?", RegexOptions.Compiled);
 
     public static async Task<string> RunAsync(DownloadContext c, string url, string targetNoExt, Tools tools, int speedLimitKBps)
@@ -722,6 +726,11 @@ public static class YtDlpDownloader
             await job.PauseGate.WaitAsync(c.Token);
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
             foreach (var a in new[] { "--newline", "--no-playlist", "--no-mtime", "-N", c.Connections.ToString(), "-f", format, "-o", targetNoExt + ".%(ext)s" }) psi.ArgumentList.Add(a);
+            if (tools.Aria2c != null && speedLimitKBps <= 0)
+            {   // moteur multi-connexions type IDM/MDM : 16 connexions par fichier, morceaux de 1 Mo
+                psi.ArgumentList.Add("--downloader"); psi.ArgumentList.Add("http:" + tools.Aria2c);
+                psi.ArgumentList.Add("--downloader-args"); psi.ArgumentList.Add("aria2c:-x16 -s16 -k1M --file-allocation=none --summary-interval=1");
+            }
             if (tools.Ffmpeg != null) { psi.ArgumentList.Add("--ffmpeg-location"); psi.ArgumentList.Add(tools.Ffmpeg); psi.ArgumentList.Add("--merge-output-format"); psi.ArgumentList.Add("mp4"); }
             if (speedLimitKBps > 0) { psi.ArgumentList.Add("-r"); psi.ArgumentList.Add(speedLimitKBps + "K"); }
             if (!string.IsNullOrEmpty(job.Referer)) { psi.ArgumentList.Add("--referer"); psi.ArgumentList.Add(job.Referer); }
@@ -755,6 +764,17 @@ public static class YtDlpDownloader
                     if (received > job.ReceivedBytes) c.OnBytes(received - job.ReceivedBytes);
                     job.ReceivedBytes = received;
                     if (m.Groups[4].Success) job.SpeedBps = Bytes(m.Groups[4].Value, m.Groups[5].Value);
+                    c.Notify();
+                }
+                else if (Aria.Match(line) is { Success: true } a)
+                {
+                    double total = Bytes(a.Groups[3].Value, a.Groups[4].Value);
+                    long received = (long)Bytes(a.Groups[1].Value, a.Groups[2].Value);
+                    job.TotalBytes = (long)total;
+                    if (received > job.ReceivedBytes) c.OnBytes(received - job.ReceivedBytes);
+                    job.ReceivedBytes = received;
+                    job.Connections = int.Parse(a.Groups[6].Value);
+                    if (a.Groups[7].Success) job.SpeedBps = Bytes(a.Groups[7].Value, a.Groups[8].Value);
                     c.Notify();
                 }
                 else if (line.Contains("[Merger]") || line.Contains("[FixupM3u8]")) { job.Phase = "Assemblage…"; c.Notify(); }

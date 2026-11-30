@@ -86,6 +86,17 @@ Section "!${APPNAME} (obligatoire)" SecMain
   Call CheckPrerequisites
 SectionEnd
 
+!ifdef TOOLS
+Section "Moteur complet : ffmpeg + yt-dlp + aria2 (multi-connexions)" SecTools
+  SectionIn RO
+  SetOutPath "$LOCALAPPDATA\EpisodeSearchVideo\Tools"
+  File "${TOOLS}\ffmpeg.exe"
+  File "${TOOLS}\yt-dlp.exe"
+  File "${TOOLS}\aria2c.exe"
+  SetOutPath "$INSTDIR"
+SectionEnd
+
+!endif
 Section "Raccourci sur le Bureau" SecDesktop
   CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
 SectionEnd
