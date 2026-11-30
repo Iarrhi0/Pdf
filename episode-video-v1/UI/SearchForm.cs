@@ -41,7 +41,7 @@ public sealed class SearchForm : ThemedForm
 
         var left = new Panel { Dock = DockStyle.Left, Width = 220, Padding = new Padding(12, 8, 6, 8), BackColor = Theme.Surface };
         var lt = Ui.Label("Sites où chercher", Theme.Body, Theme.Muted, DockStyle.Top); lt.Height = 24;
-        foreach (var s in _catalog) _sites.Items.Add(s.Name, s.Search);
+        foreach (var s in _catalog) _sites.Items.Add(s.Engine ? "🔎 " + s.Name : s.Name, s.Search);
         _sites.ItemCheck += (_, e) => BeginInvoke(new Action(() => { for (int i = 0; i < _catalog.Count; i++) _catalog[i].Search = _sites.GetItemChecked(i); Catalog.Save(_catalog); }));
         var hint = Ui.Label("Ajoute tes sites dans « Catalogue » : ils apparaissent ici.", Theme.Small, Theme.Muted, DockStyle.Bottom); hint.Height = 40;
         left.Controls.Add(_sites); left.Controls.Add(lt); left.Controls.Add(hint);
@@ -85,7 +85,7 @@ public sealed class SearchForm : ThemedForm
         var tasks = sites.Select(async s =>
         {
             List<SearchHit> hits;
-            try { hits = await _resolver.SearchAsync(s.Url, s.Name, q, cts.Token, s.SearchUrl); } catch { hits = new(); }
+            try { hits = await _resolver.SearchAsync(s.Url, s.Name, q, cts.Token, s.SearchUrl, s.Engine); } catch { hits = new(); }
             if (cts.IsCancellationRequested || IsDisposed) return;
             BeginInvoke(new Action(() =>
             {

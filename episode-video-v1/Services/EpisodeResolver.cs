@@ -282,10 +282,10 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 var f=e.form;if(f){try{if(f.requestSubmit)f.requestSubmit();else f.submit();return 'form';}catch(x){try{f.submit();return 'form';}catch(y){}}}
 ['keydown','keypress','keyup'].forEach(function(t){e.dispatchEvent(new KeyboardEvent(t,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));});return 'enter';})";
 
-    private const string SearchExtractJs = @"(function(q){function n(s){return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
+    private const string SearchExtractJs = @"(function(q,EXT){function n(s){return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
 var w=n(q).split(/[\s\-:']+/).filter(function(x){return x.length>=2;});var host=location.hostname.replace('www.','');var out=[],seen={};
-document.querySelectorAll('a[href]').forEach(function(a){var h=a.href.split('#')[0];if(!/^https?:/.test(h)||seen[h])return;var hh='';try{hh=new URL(h).hostname.replace('www.','');}catch(e){return;}
-if(hh!==host&&!hh.endsWith('.'+host)&&!host.endsWith('.'+hh))return;if(/[?&](s|q|story|do|search|keyword)=|\/(search|recherche|tag|tags|genre|genres|category|categorie|page|login|register)\b/i.test(h))return;
+document.querySelectorAll('a[href]').forEach(function(a){var h=a.href;try{var U0=new URL(h);var r=U0.searchParams.get('uddg')||(U0.pathname==='/url'?U0.searchParams.get('q')||U0.searchParams.get('url'):null);if(r&&/^https?:/.test(r))h=r;}catch(e){}h=h.split('#')[0];if(!/^https?:/.test(h)||seen[h])return;var hh='';try{hh=new URL(h).hostname.replace('www.','');}catch(e){return;}
+if(!EXT){if(hh!==host&&!hh.endsWith('.'+host)&&!host.endsWith('.'+hh))return;}else if(hh===host||/(^|\.)(google|googleusercontent|gstatic|bing|microsoft|msn|duckduckgo|yandex|brave|yahoo|baidu|startpage|w3\.org|schema\.org)\./.test(hh+'.'))return;if(/[?&](s|q|story|do|search|keyword)=|\/(search|recherche|tag|tags|genre|genres|category|categorie|page|login|register)\b/i.test(h))return;
 var img=a.querySelector('img');var t=(a.getAttribute('title')||(img&&img.getAttribute('alt'))||a.innerText||'').trim().replace(/\s+/g,' ');
 if(!t||t.length<2){var c=a.closest('article,li,.item,.movie,.film,[class*=card],[class*=item]');if(c){var hd=c.querySelector('h1,h2,h3,h4,[class*=title]');if(hd)t=(hd.innerText||'').trim();}}
 if(!t||t.length<2||t.length>160)return;var p='';try{p=decodeURIComponent(h);}catch(e){p=h;}var nt=n(t+' '+p.replace(/[-_\/.]/g,' '));var sc=0;w.forEach(function(x){if(nt.indexOf(x)>=0)sc++;});
@@ -294,7 +294,7 @@ seen[h]=1;var src=img?(img.getAttribute('data-src')||img.getAttribute('data-lazy
 out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));})";
 
     /// <summary>Cherche « query » sur un site (via son propre champ de recherche) et renvoie les fiches trouvées.</summary>
-    public async Task<List<SearchHit>> SearchAsync(string siteUrl, string siteName, string query, CancellationToken token, string searchUrl = "")
+    public async Task<List<SearchHit>> SearchAsync(string siteUrl, string siteName, string query, CancellationToken token, string searchUrl = "", bool external = false)
     {
         var hits = new List<SearchHit>();
         if (!Uri.TryCreate(siteUrl, UriKind.Absolute, out var site)) return hits;
@@ -332,7 +332,7 @@ out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));
             for (int t = 0; t < 8; t++)
             {
                 await Task.Delay(1200, token);
-                string json = await Js(SearchExtractJs + $"({qJs})");
+                string json = await Js(SearchExtractJs + $"({qJs},{(external ? "true" : "false")})");
                 if (json.Length > 6 && json == last) break;
                 last = json;
             }
@@ -341,7 +341,7 @@ out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));
                 string q = Uri.EscapeDataString(query);
                 await Go($"{origin}/?s={q}");
                 await Task.Delay(4000, token);
-                last = await Js(SearchExtractJs + $"({qJs})");
+                last = await Js(SearchExtractJs + $"({qJs},{(external ? "true" : "false")})");
             }
             try
             {

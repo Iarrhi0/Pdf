@@ -305,6 +305,11 @@ public sealed class MainForm : ThemedForm
                         {
                             var y = await _resolver!.SearchAsync("https://www.youtube.com", "YouTube", yt, CancellationToken.None, "https://www.youtube.com/results?search_query={q}");
                             StartupLogger.Log("SEARCH-YT", $"{y.Count} résultat(s) : " + string.Join(" | ", y.Take(5).Select(h => h.Title + " -> " + h.Url)));
+                            foreach (var eng in Catalog.Defaults().Where(c => c.Engine))
+                            {
+                                var g = await _resolver!.SearchAsync(eng.Url, eng.Name, yt, CancellationToken.None, eng.SearchUrl, true);
+                                StartupLogger.Log("SEARCH-" + eng.Name, $"{g.Count} résultat(s) : " + string.Join(" | ", g.Take(4).Select(h => h.Title + " -> " + h.Url)));
+                            }
                         }
                     }
                     catch (Exception ex) { StartupLogger.Log("SEARCH", "échec : " + ex.Message); }
