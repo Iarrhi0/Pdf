@@ -294,7 +294,7 @@ seen[h]=1;var src=img?(img.getAttribute('data-src')||img.getAttribute('data-lazy
 out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));})";
 
     /// <summary>Cherche « query » sur un site (via son propre champ de recherche) et renvoie les fiches trouvées.</summary>
-    public async Task<List<SearchHit>> SearchAsync(string siteUrl, string siteName, string query, CancellationToken token)
+    public async Task<List<SearchHit>> SearchAsync(string siteUrl, string siteName, string query, CancellationToken token, string searchUrl = "")
     {
         var hits = new List<SearchHit>();
         if (!Uri.TryCreate(siteUrl, UriKind.Absolute, out var site)) return hits;
@@ -309,9 +309,19 @@ out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));
             async Task Go(string u) { await Ui(() => { s.View.CoreWebView2.Navigate(u); return Task.FromResult(0); }); }
             s.AllowedHost = site.Host.Replace("www.", "");
             string origin = site.GetLeftPart(UriPartial.Authority);
-            await Go(origin + "/");
-            await Task.Delay(3500, token);
-            string mode = (await Js(SearchSubmitJs + $"({qJs})")).Trim('"');
+            string mode;
+            if (searchUrl.Contains("{q}"))
+            {   // adresse de recherche connue (YouTube, Dailymotion…) : direct
+                await Go(searchUrl.Replace("{q}", Uri.EscapeDataString(query)));
+                await Task.Delay(2500, token);
+                mode = "url";
+            }
+            else
+            {
+                await Go(origin + "/");
+                await Task.Delay(3500, token);
+                mode = (await Js(SearchSubmitJs + $"({qJs})")).Trim('"');
+            }
             if (mode is "none" or "dle" or "")
             {
                 string q = Uri.EscapeDataString(query);

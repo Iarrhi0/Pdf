@@ -253,6 +253,9 @@ public sealed class DownloadManager : IDisposable
                 if (existing != null && await _tools.DurationAsync(existing, "", "", token) is >= 0 and < MinEpisodeSeconds) { try { File.Delete(existing); } catch { } existing = null; } // ancienne pub enregistrée par erreur
                 if (existing != null) { job.Target = existing; job.FinishedAt = DateTime.Now; Set(job, gen, JobState.Saved, "Déjà présent • ignoré"); return; }
             }
+            // ancien fichier verrouillé (ouvert dans VLC / l'aperçu de l'Explorateur) : on écrit à côté sous un autre nom
+            if (new[] { ".mp4", ".ts", ".mkv", ".webm" }.Any(e => File.Exists(targetNoExt + e)))
+                targetNoExt += $" ({job.Id})";
 
             // 1) trouver le flux si besoin
             if (string.IsNullOrEmpty(job.MediaUrl) || job.Kind == MediaKind.Unknown) await ResolveAsync(job, gen, token);
@@ -295,6 +298,7 @@ public sealed class DownloadManager : IDisposable
             if (len < 400_000)
             {
                 try { File.Delete(final); } catch { }
+                if (job.MediaUrl.Length > 0) AdUrls.TryAdd(job.MediaUrl, 0);
                 throw new InvalidDataException($"Fichier trop petit ({len} o) : c'était une pub ou un faux flux. Lance la vraie vidéo puis réessaie.");
             }
 

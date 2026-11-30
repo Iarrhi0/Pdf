@@ -22,7 +22,7 @@ python "$here\make_site.py" "$env:TEMP\site" "$ff" | Out-Null
 $s1 = Start-Process python -ArgumentList "`"$here\server.py`"","`"$env:TEMP\site`"","8765" -PassThru -WindowStyle Hidden
 $s2 = Start-Process python -ArgumentList "`"$here\server.py`"","`"$env:TEMP\site`"","8766" -PassThru -WindowStyle Hidden
 Start-Sleep 2
-$env:ESV_URL="http://127.0.0.1:8765/index.html"; $env:ESV_AUTOSERIES="1"; $env:ESV_SEARCH="testons"
+$env:ESV_URL="http://127.0.0.1:8765/index.html"; $env:ESV_AUTOSERIES="1"; $env:ESV_SEARCH="testons"; $env:ESV_SEARCH_YT="les simpson"
 $p = Start-Process $exe -WorkingDirectory $inst -PassThru
 Start-Sleep 30; Shot "$Res\1.png"
 Start-Sleep 240; Shot "$Res\2.png"

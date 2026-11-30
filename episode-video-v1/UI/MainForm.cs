@@ -290,6 +290,12 @@ public sealed class MainForm : ThemedForm
                     {
                         var hits = await _resolver!.SearchAsync(testUrl, "Test", testSearch, CancellationToken.None);
                         StartupLogger.Log("SEARCH", $"{hits.Count} résultat(s) : " + string.Join(" | ", hits.Select(h => h.Title + " -> " + h.Url)));
+                        string? yt = Environment.GetEnvironmentVariable("ESV_SEARCH_YT");
+                        if (!string.IsNullOrEmpty(yt))
+                        {
+                            var y = await _resolver!.SearchAsync("https://www.youtube.com", "YouTube", yt, CancellationToken.None, "https://www.youtube.com/results?search_query={q}");
+                            StartupLogger.Log("SEARCH-YT", $"{y.Count} résultat(s) : " + string.Join(" | ", y.Take(5).Select(h => h.Title + " -> " + h.Url)));
+                        }
                     }
                     catch (Exception ex) { StartupLogger.Log("SEARCH", "échec : " + ex.Message); }
                 });

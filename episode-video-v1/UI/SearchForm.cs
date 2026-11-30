@@ -85,7 +85,7 @@ public sealed class SearchForm : ThemedForm
         var tasks = sites.Select(async s =>
         {
             List<SearchHit> hits;
-            try { hits = await _resolver.SearchAsync(s.Url, s.Name, q, cts.Token); } catch { hits = new(); }
+            try { hits = await _resolver.SearchAsync(s.Url, s.Name, q, cts.Token, s.SearchUrl); } catch { hits = new(); }
             if (cts.IsCancellationRequested || IsDisposed) return;
             BeginInvoke(new Action(() =>
             {
