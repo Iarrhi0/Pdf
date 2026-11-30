@@ -421,7 +421,7 @@ out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));
     // ───────────────────────── Détection de série sur une page ─────────────────────────
 
     public const string SeriesJs = @"(function(){var out=[],seen={};var rx=/(?:episode|épisode|episodio|ep|e)[\s\-_.#:]*0*(\d{1,4}(?:[.,]\d)?)(?!\d)/i;
-document.querySelectorAll('a[href]').forEach(function(a){var h=a.href;if(!/^https?:/.test(h))return;var t=(a.textContent||'').trim().replace(/\s+/g,' ');
+document.querySelectorAll('a[href]').forEach(function(a){var h=a.href;if(!/^https?:/.test(h))return;var t=(a.textContent||'').trim().replace(/\s+/g,' ').replace(/\d{1,2}:\d{2}(?::\d{2})?(?!\d)/g,' ').replace(/\s+/g,' ').trim();
 var p='';try{p=decodeURIComponent(h.split('?')[0].split('/').slice(3).join('/'));}catch(e){p=h;}
 var m=rx.exec(t)||rx.exec(p);if(!m)return;var n=parseFloat(m[1].replace(',','.'));if(isNaN(n)||n>5000)return;var k=h.split('#')[0];if(seen[k])return;seen[k]=1;out.push({n:n,t:t.slice(0,90),u:k});});
 document.querySelectorAll('select').forEach(function(se){var ok=[].filter.call(se.options,function(o){return rx.test(o.text)&&/^https?:/.test(o.value);});if(ok.length<2)return;ok.forEach(function(o){var m=rx.exec(o.text);var n=parseFloat(m[1].replace(',','.'));var k=o.value.split('#')[0];if(isNaN(n)||seen[k])return;seen[k]=1;out.push({n:n,t:o.text.trim().slice(0,90),u:k});});});
@@ -477,9 +477,20 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
                 Title = e.GetProperty("t").GetString() ?? "",
                 Url = e.GetProperty("u").GetString() ?? ""
             }).ToList();
-            var groups = items.GroupBy(i => Pattern(i.Url)).OrderByDescending(g => g.Select(x => x.Number).Distinct().Count()).ToList();
+            // la liste qui contient la page ouverte passe avant les listes « vidéos similaires » d'à côté
+            string stem = Stem(pageUrl);
+            var groups = items.GroupBy(i => Pattern(i.Url))
+                .OrderByDescending(g => g.Any(x => SameUrl(x.Url, pageUrl) || (stem.Length > 2 && Stem(x.Url) == stem)))
+                .ThenByDescending(g => g.Select(x => x.Number).Distinct().Count()).ToList();
             var best = groups.FirstOrDefault()?.ToList() ?? new();
             string series = CleanTitle(title, pageUrl);
+            // liste d'une AUTRE série que la vidéo ouverte : on la nomme d'après ses propres liens
+            if (best.Count >= 3 && !best.Any(x => SameUrl(x.Url, pageUrl) || (stem.Length > 2 && Stem(x.Url) == stem)))
+            {
+                string other = Stem(best[0].Url);
+                if (other.Length > 2 && best.All(x => Stem(x.Url) == other))
+                    series = UrlTools.Sanitize(System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(other.Replace('-', ' ').Replace('_', ' ').Trim()));
+            }
             if (best.Select(x => x.Number).Distinct().Count() < 3 && doc.RootElement.TryGetProperty("buttons", out var btns))
             {
                 // épisodes affichés en boutons (sans lien) : un élément par bouton, regroupés par liste (VF, VOSTFR…)
@@ -508,6 +519,18 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
             return (series, list);
         }
         catch { return ("", new()); }
+    }
+
+    private static bool SameUrl(string a, string b) => string.Equals(a.TrimEnd('/').Split('#')[0], b.TrimEnd('/').Split('#')[0], StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Dernier segment de l'adresse sans numéro ni extension : « imaria-2 » → « imaria ».</summary>
+    private static string Stem(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return "";
+        string last = u.AbsolutePath.TrimEnd('/').Split('/').LastOrDefault() ?? "";
+        last = Regex.Replace(last, @"\.(html?|php)$", "", RegexOptions.IgnoreCase);
+        last = Regex.Replace(last, @"[-_]*(episode|ep|e)?[-_]*\d+$", "", RegexOptions.IgnoreCase);
+        return last.ToLowerInvariant();
     }
 
     private static string Pattern(string url)
