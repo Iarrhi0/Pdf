@@ -35,7 +35,12 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
     }
 
     // Onglets « serveur / lecteur » au-dessus de la vidéo (ex. Vidzy, Uqload, Netu) : renvoie la position du n-ième
-    private const string ServerTabsJs = @"(function(n){var sel='[data-player],[data-server],[data-embed],[data-lecteur],[data-link],[class*=""server""],[class*=""lecteur""],[class*=""fsctab""],[class*=""player-option""],[class*=""source-btn""]';
+    private const string ServerTabsJs = @"(function(n){var lx=/^(lecteur|serveur|server|player|source|link|lien)\s*#?\d{1,2}$|^(vidzy|uqload|netu|voe|dood|doodstream|streamtape|filemoon|vidmoly|sibnet|mixdrop|upstream|lulustream|streamwish|vidoza|vidguard|myvi|sendvid|ok\.ru|vk|smoothpre|vidhide|mp4upload)$/i;
+var ss=[].filter.call(document.querySelectorAll('select'),function(se){return se.options.length>=2&&[].filter.call(se.options,function(o){return lx.test(o.text.trim())||/^https?:\/\/.*(embed|shell|player|\/e\/|\/v\/)/i.test(o.value);}).length>=2;});
+if(ss.length){var se=ss[0];if(n<0)return JSON.stringify({count:se.options.length});var o=se.options[n];if(!o)return '';var before=[].map.call(document.querySelectorAll('iframe'),function(f){return f.src;}).join('|');se.selectedIndex=n;se.dispatchEvent(new Event('input',{bubbles:true}));se.dispatchEvent(new Event('change',{bubbles:true}));
+if(/^https?:/.test(o.value)){var best=null,a=0;document.querySelectorAll('iframe').forEach(function(f){var r=f.getBoundingClientRect();if(r.width*r.height>a){a=r.width*r.height;best=f;}});if(best&&best.src!==o.value)best.src=o.value;}
+return JSON.stringify({name:o.text.trim(),sel:true});}
+var sel='[data-player],[data-server],[data-embed],[data-lecteur],[data-link],[class*=""server""],[class*=""lecteur""],[class*=""fsctab""],[class*=""player-option""],[class*=""source-btn""]';
 var list=[];document.querySelectorAll(sel).forEach(function(e){var t=(e.innerText||'').trim();if(!t||t.length>24||e.tagName==='IFRAME'||e.tagName==='IMG')return;var r=e.getBoundingClientRect();if(r.width<10||r.height<8)return;
 if(list.some(function(o){return o.contains(e)||e.contains(o);}))return;list.push(e);});
 if(list.length<2){var rx=/^(lecteur|serveur|server|player|source|link|lien)\s*#?\d{1,2}$|^(vidzy|uqload|netu|voe|dood|doodstream|streamtape|filemoon|vidmoly|sibnet|mixdrop|upstream|lulustream|streamwish|vidoza|vidguard|myvi|sendvid|ok\.ru|vk|smoothpre|vidhide|mp4upload)$/i;
@@ -419,8 +424,9 @@ out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));
 document.querySelectorAll('a[href]').forEach(function(a){var h=a.href;if(!/^https?:/.test(h))return;var t=(a.textContent||'').trim().replace(/\s+/g,' ');
 var p='';try{p=decodeURIComponent(h.split('?')[0].split('/').slice(3).join('/'));}catch(e){p=h;}
 var m=rx.exec(t)||rx.exec(p);if(!m)return;var n=parseFloat(m[1].replace(',','.'));if(isNaN(n)||n>5000)return;var k=h.split('#')[0];if(seen[k])return;seen[k]=1;out.push({n:n,t:t.slice(0,90),u:k});});
+document.querySelectorAll('select').forEach(function(se){var ok=[].filter.call(se.options,function(o){return rx.test(o.text)&&/^https?:/.test(o.value);});if(ok.length<2)return;ok.forEach(function(o){var m=rx.exec(o.text);var n=parseFloat(m[1].replace(',','.'));var k=o.value.split('#')[0];if(isNaN(n)||seen[k])return;seen[k]=1;out.push({n:n,t:o.text.trim().slice(0,90),u:k});});});
 var rxT=/^\s*(?:episode|épisode|ep\.?|e)\s*0*(\d{1,4}(?:[.,]\d)?)\s*$/i,cand=[];
-document.querySelectorAll('body *').forEach(function(el){if(el.children.length>4||el.tagName==='A'||el.closest('a[href]'))return;var t=(el.innerText||'').trim();if(!t||t.length>30)return;var m=rxT.exec(t);if(m)cand.push({el:el,n:parseFloat(m[1].replace(',','.'))});});
+document.querySelectorAll('body *').forEach(function(el){if(el.children.length>4||el.tagName==='A'||el.tagName==='OPTION'||el.tagName==='SELECT'||el.closest('a[href],select'))return;var t=(el.innerText||'').trim();if(!t||t.length>30)return;var m=rxT.exec(t);if(m)cand.push({el:el,n:parseFloat(m[1].replace(',','.'))});});
 cand=cand.filter(function(c){return !cand.some(function(o){return o!==c&&c.el.contains(o.el);});});
 var groups=[],keys=[],btn=[];cand.forEach(function(c){var a=c.el.parentElement;while(a&&a!==document.body){var k=0;for(var i=0;i<cand.length;i++)if(a.contains(cand[i].el))k++;if(k>=3)break;a=a.parentElement;}if(!a)return;var gi=keys.indexOf(a);if(gi<0){gi=keys.length;keys.push(a);groups.push([]);}groups[gi].push(c.el);
 var lab='';var ps=a.previousElementSibling;if(ps)lab=(ps.innerText||'').trim().split('\n')[0];if(!lab&&a.parentElement)lab=(a.parentElement.innerText||'').trim().split('\n')[0];
@@ -442,16 +448,20 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
     /// <summary>Ajoute « Saison N » au nom de la série s'il manque (sinon S2 et S3 tombent dans le même dossier et passent pour des doublons).</summary>
     public static string EnsureSeason(string series, string pageUrl, string pageTitle = "")
     {
-        if (string.IsNullOrWhiteSpace(series) || Regex.IsMatch(series, @"\b(saison|season|s)\s*\d+\b|\bpart(ie)?\s*\d+\b", RegexOptions.IgnoreCase)) return series;
+        if (string.IsNullOrWhiteSpace(series)) return series;
+        bool hasSeason = Regex.IsMatch(series, @"\b(saison|season|s)\s*\d+\b|\bpart(ie)?\s*\d+\b", RegexOptions.IgnoreCase);
         string url = pageUrl;
         try { url = Uri.UnescapeDataString(new Uri(pageUrl).AbsolutePath); } catch { }
-        foreach (var src in new[] { pageTitle, url })
+        foreach (var src in hasSeason ? Array.Empty<string>() : new[] { pageTitle, url })
         {
             var m = Regex.Match(src ?? "", @"(?:saison|season)[\s\-_]*0*(\d{1,2})(?!\d)", RegexOptions.IgnoreCase);
             if (!m.Success) m = Regex.Match(src ?? "", @"(?:^|[\s\-_/])s0*(\d{1,2})(?=[\s\-_.]|e\d|$)", RegexOptions.IgnoreCase);
-            if (m.Success) return UrlTools.Sanitize($"{series} - Saison {int.Parse(m.Groups[1].Value)}");
+            if (m.Success) { series = $"{series} - Saison {int.Parse(m.Groups[1].Value)}"; break; }
         }
-        return series;
+        // VF et VOSTFR d'une même saison : deux dossiers différents
+        var lang = Regex.Match(url, @"(?:^|[/\-_])(vostfr|vf)(?=[/\-_.]|$)", RegexOptions.IgnoreCase);
+        if (lang.Success && !Regex.IsMatch(series, @"\b(vostfr|vf)\b", RegexOptions.IgnoreCase)) series += $" ({lang.Groups[1].Value.ToUpperInvariant()})";
+        return UrlTools.Sanitize(series);
     }
 
     private static (string Series, List<EpisodeItem> Items) ParseSeriesCore(string json, string pageUrl)

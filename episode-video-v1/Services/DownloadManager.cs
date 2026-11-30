@@ -26,6 +26,7 @@ public sealed class DownloadManager : IDisposable
     /// <summary>Flux reconnus comme pubs (durée trop courte) : jamais repris, pour aucun épisode.</summary>
     public static readonly ConcurrentDictionary<string, byte> AdUrls = new();
     private const double MinEpisodeSeconds = 60;
+    private const long AdMaxBytes = 15_000_000;
     /// <summary>Par site : la source (Vidzy/Uqload/Netu…) qui a marché en dernier → essayée en premier pour les épisodes suivants.</summary>
     private static readonly ConcurrentDictionary<string, int> GoodServer = LoadGoodServers();
     private static string GoodServerFile => Path.Combine(AppPaths.Data, "sources-ok.json");
@@ -260,7 +261,7 @@ public sealed class DownloadManager : IDisposable
             if (_settings.SkipExisting)
             {
                 var existing = new[] { ".mp4", ".ts", ".mkv", ".webm" }.Select(e => targetNoExt + e).FirstOrDefault(File.Exists);
-                if (existing != null && await _tools.DurationAsync(existing, "", "", token) is >= 0 and < MinEpisodeSeconds) { try { File.Delete(existing); } catch { } existing = null; } // ancienne pub enregistrée par erreur
+                if (existing != null && new FileInfo(existing).Length < AdMaxBytes && await _tools.DurationAsync(existing, "", "", token) is >= 0 and < MinEpisodeSeconds) { try { File.Delete(existing); } catch { } existing = null; } // ancienne pub enregistrée par erreur
                 if (existing != null) { job.Target = existing; job.FinishedAt = DateTime.Now; Set(job, gen, JobState.Saved, "Déjà présent • ignoré"); return; }
             }
             // ancien fichier verrouillé (ouvert dans VLC / l'aperçu de l'Explorateur) : on écrit à côté sous un autre nom
@@ -297,7 +298,7 @@ public sealed class DownloadManager : IDisposable
                 bool refresh = ex is HttpRequestException && ex.Message.StartsWith("Morceau") && job.ReceivedBytes > 0;
                 if (refresh) { job.ServerTry = job.LastServer; Set(job, gen, JobState.Render, "Lien expiré • nouveaux liens, reprise sans perte…"); }
                 else { NextSource(job); Set(job, gen, JobState.Render, "Source en échec • essai d'une autre source…"); TryDelete(work); Directory.CreateDirectory(work); job.WorkSource = -1; }
-                job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.ReceivedBytes = 0; job.TotalBytes = 0;
+                job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.ReceivedBytes = 0; job.TotalBytes = 0; job.Segments = job.SegmentsDone = 0;
                 await ResolveAsync(job, gen, token);
                 await ChooseBestStreamAsync(job, ctx);
                 KeepOrClearWork(job, work);
@@ -315,7 +316,8 @@ public sealed class DownloadManager : IDisposable
             }
 
             double secs = await _tools.DurationAsync(final, "", "", token);
-            if (secs >= 0 && secs < MinEpisodeSeconds)
+            StartupLogger.Log("DL", $"{job.Series} {job.Title} : fichier {len / 1048576.0:0.0} Mo, {secs:0} s, {job.Kind} {job.MediaUrl}");
+            if (secs >= 0 && secs < MinEpisodeSeconds && len < AdMaxBytes) // une pub est courte ET légère : un gros fichier n'est jamais une pub
             {
                 if (job.MediaUrl.Length > 0) AdUrls.TryAdd(job.MediaUrl, 0);
                 try { File.Delete(final); } catch { }
@@ -354,6 +356,7 @@ public sealed class DownloadManager : IDisposable
             bool fatal = ex is ProtectedMediaException or NeedToolException;
             if (ex is InvalidDataException or HttpRequestException or IOException or NeedToolException) { job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.Alternates.Clear(); NextSource(job); } // prochain essai : autre source
             if (ex is NeedToolException && job.ServerTry > 0) fatal = false;
+            StartupLogger.Log("DL", $"{job.Series} {job.Title} : erreur {ex.GetType().Name} : {ex.Message}");
             if (!fatal && job.AutoRetries < _settings.AutoRetry && !_life.IsCancellationRequested)
             {
                 job.AutoRetries++;
@@ -415,7 +418,7 @@ public sealed class DownloadManager : IDisposable
     {
         job.Alternates.RemoveAll(a => AdUrls.ContainsKey(a) || job.BadMedia.Contains(a));
         if (job.MediaUrl.Length > 0 && (AdUrls.ContainsKey(job.MediaUrl) || job.BadMedia.Contains(job.MediaUrl))) { job.MediaUrl = job.Alternates.FirstOrDefault() ?? ""; job.Kind = job.MediaUrl.Length == 0 ? MediaKind.Unknown : UrlTools.KindOf(job.MediaUrl); }
-        if (job.MediaUrl.Length == 0) throw new InvalidDataException("Seule la pub a été vue. Nouvelle recherche du vrai épisode…");
+        if (job.MediaUrl.Length == 0) throw new InvalidDataException("Pas de vraie vidéo sur ce lecteur (pub seulement) : essai du lecteur suivant…");
         // vidéo directe (mp4…) : pubs pré-roll souvent en mp4 → vérifier la durée avant de télécharger
         if (job.Kind == MediaKind.Direct && _tools.Ffmpeg != null)
         {
@@ -426,11 +429,12 @@ public sealed class DownloadManager : IDisposable
             foreach (var u in direct.Take(6))
             {
                 double d = await _tools.DurationAsync(u, job.Referer, ctx.UserAgent, ctx.Token);
+                StartupLogger.Log("DL", $"{job.Title} : flux direct {d:0} s {u}");
                 if (d >= 0 && d < MinEpisodeSeconds) { AdUrls.TryAdd(u, 0); continue; }
                 if (d > bestDurD) { bestDurD = d; bestD = u; }
             }
             if (bestD.Length == 0 && job.Alternates.All(a => UrlTools.KindOf(a) != MediaKind.Hls))
-                throw new InvalidDataException("Seule la pub a été vue. Nouvelle recherche du vrai épisode…");
+                throw new InvalidDataException("Pas de vraie vidéo sur ce lecteur (pub seulement) : essai du lecteur suivant…");
             if (bestD.Length > 0) { job.MediaUrl = bestD; return; }
             job.MediaUrl = ""; job.Kind = MediaKind.Unknown;
         }
@@ -443,6 +447,7 @@ public sealed class DownloadManager : IDisposable
         foreach (var u in hls)
         {
             double d = await HlsDownloader.ProbeAsync(ctx, u);
+            StartupLogger.Log("DL", $"{job.Title} : flux HLS {d:0} s {u}");
             if (d > bestDur) { bestDur = d; best = u; }
         }
         if (best.Length == 0) return;
