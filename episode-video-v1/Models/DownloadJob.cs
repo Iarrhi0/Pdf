@@ -24,6 +24,8 @@ public sealed class DownloadJob
     /// <summary>Source (onglet lecteur) à essayer au prochain passage ; -1 = automatique.</summary>
     public int ServerTry { get; set; } = -1;
     public int LastServer { get; set; }
+    /// <summary>Source des morceaux déjà présents dans le dossier de travail (-1 = inconnue).</summary>
+    public int WorkSource { get; set; } = -1;
     public string ServerName { get; set; } = "";
     /// <summary>Qualité voulue (hauteur en pixels, 0 = meilleure).</summary>
     public int Quality { get; set; }

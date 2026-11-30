@@ -272,18 +272,21 @@ public sealed class DownloadManager : IDisposable
             try
             {
                 await ChooseBestStreamAsync(job, ctx);
+                KeepOrClearWork(job, work);
                 Set(job, gen, JobState.Download, $"Téléchargement • {job.Kind} • {job.QualityLabel}");
                 final = await Download(job, ctx, targetNoExt);
             }
             catch (Exception ex) when (ex is HttpRequestException or InvalidDataException && !token.IsCancellationRequested && job.Kind != MediaKind.YtDlp)
             {
                 // lien expiré ou capture incomplète : nouvelle recherche du flux puis 2e essai (yt-dlp en dernier recours)
-                NextSource(job);
-                Set(job, gen, JobState.Render, "Source en échec • essai d'une autre source…");
+                // morceau refusé (lien expiré) : mêmes source + nouveaux liens, on garde les morceaux déjà reçus ; sinon source suivante
+                bool refresh = ex is HttpRequestException && ex.Message.StartsWith("Morceau") && job.ReceivedBytes > 0;
+                if (refresh) { job.ServerTry = job.LastServer; Set(job, gen, JobState.Render, "Lien expiré • nouveaux liens, reprise sans perte…"); }
+                else { NextSource(job); Set(job, gen, JobState.Render, "Source en échec • essai d'une autre source…"); TryDelete(work); Directory.CreateDirectory(work); job.WorkSource = -1; }
                 job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.ReceivedBytes = 0; job.TotalBytes = 0;
-                TryDelete(work); Directory.CreateDirectory(work);
                 await ResolveAsync(job, gen, token);
                 await ChooseBestStreamAsync(job, ctx);
+                KeepOrClearWork(job, work);
                 Set(job, gen, JobState.Download, $"Téléchargement • {job.Kind} • {job.QualityLabel}");
                 final = await Download(job, ctx, targetNoExt);
             }
@@ -305,7 +308,7 @@ public sealed class DownloadManager : IDisposable
 
             EnsureGen(job, gen);
             if (job.ClickRef.Length > 0 || job.ServerName.Length > 0) { GoodServer[HostOf(job.Url)] = job.LastServer; SaveGoodServers(); }
-            job.ServerTry = -1;
+            job.ServerTry = -1; job.WorkSource = -1;
             job.Target = final;
             TryDelete(work);
             job.SpeedBps = 0; job.Connections = 0; job.FinishedAt = DateTime.Now; job.Error = "";
@@ -364,6 +367,13 @@ public sealed class DownloadManager : IDisposable
     }
 
     /// <summary>Parmi les flux HLS vus sur la page, garde le plus long (une pub dure quelques secondes).</summary>
+    /// <summary>Les morceaux déjà reçus ne sont gardés que s'ils viennent de la même source (sinon vidéo mélangée).</summary>
+    private void KeepOrClearWork(DownloadJob job, string work)
+    {
+        if (job.WorkSource >= 0 && job.WorkSource != job.LastServer) { TryDelete(work); Directory.CreateDirectory(work); job.ReceivedBytes = 0; }
+        job.WorkSource = job.LastServer;
+    }
+
     private async Task ChooseBestStreamAsync(DownloadJob job, DownloadContext ctx)
     {
         job.Alternates.RemoveAll(a => AdUrls.ContainsKey(a));
