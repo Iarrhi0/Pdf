@@ -56,6 +56,7 @@ public sealed class MainForm : ThemedForm
     private DateTime _lastBalloon = DateTime.MinValue;
     private string _lastClip = "";
     private (string Series, List<EpisodeItem> Items) _detected = ("", new());
+    private string _detectedUrl = "";
     private bool _autoSeries, _autoCapture;
 
     public MainForm()
@@ -257,7 +258,20 @@ public sealed class MainForm : ThemedForm
                 string cur = (_browser.Source?.Host ?? "").Replace("www.", "");
                 if (!_ads.IsBlocked(u.Host) && cur.Length > 0 && u.Host.EndsWith(cur, StringComparison.OrdinalIgnoreCase)) core.Navigate(u.AbsoluteUri);
             };
-            core.SourceChanged += (_, _) => BeginInvoke(new Action(() => { string s = _browser.Source?.ToString() ?? ""; if (!_url.Focused) _url.Text = s.StartsWith("http") ? s : ""; }));
+            core.SourceChanged += (_, e) => BeginInvoke(new Action(async () =>
+            {
+                string s = _browser.Source?.ToString() ?? "";
+                if (!_url.Focused) _url.Text = s.StartsWith("http") ? s : "";
+                // site « une page » (l'adresse change sans recharger) : on repart à zéro pour la nouvelle vidéo / série
+                if (!e.IsNewDocument && s.StartsWith("http") && s != _detectedUrl)
+                {
+                    _sniffer.Reset(s);
+                    HideInfo(); UpdateCapture();
+                    _detected = ("", new()); _detectedUrl = "";
+                    AddHistory(s);
+                    await DetectSeriesAsync();
+                }
+            }));
             core.NavigationStarting += (_, e) => { if (!e.IsRedirected) BeginInvoke(new Action(() => { HideInfo(); UpdateCapture(); _header.SetStatus("Chargement…", Theme.Orange); })); };
             core.NavigationCompleted += (_, e) => BeginInvoke(new Action(async () =>
             {
@@ -514,8 +528,8 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         if (!_settings.DetectSeries || _browser.CoreWebView2 == null) return;
         string page = _browser.Source?.ToString() ?? "";
         if (!page.StartsWith("http")) return;
-        _detected = ("", new());
-        foreach (int wait in new[] { 1200, 3500 })
+        _detected = ("", new()); _detectedUrl = page;
+        foreach (int wait in new[] { 1200, 3500, 5000 })
         {
             await Task.Delay(wait);
             if ((_browser.Source?.ToString() ?? "") != page) return;
@@ -537,12 +551,12 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
     {
         if (_downloads == null || _browser.CoreWebView2 == null) return;
         string page = _browser.Source?.ToString() ?? "";
-        var r = _detected;
-        if (r.Items.Count < 3)
+        // toujours relue sur la page actuelle (le site a pu changer de vidéo sans recharger)
+        var r = EpisodeResolver.ParseSeries(await _browser.CoreWebView2.ExecuteScriptAsync(EpisodeResolver.SeriesJs), page);
+        if (r.Items.Count < 3 && _detectedUrl == page) r = _detected;
         {
-            r = EpisodeResolver.ParseSeries(await _browser.CoreWebView2.ExecuteScriptAsync(EpisodeResolver.SeriesJs), page);
             if (r.Items.Count < 3) { _header.SetStatus("Aucune liste d'épisodes sur cette page (ouvre la page de la série)", Theme.Red); return; }
-            _detected = r;
+            _detected = r; _detectedUrl = page;
         }
         double? cur = UrlTools.Episode(page);
         List<EpisodeItem> pick; int q = Quality; bool paused = _settings.StartPaused; string series = r.Series;
