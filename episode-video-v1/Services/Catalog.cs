@@ -28,9 +28,9 @@ public static class Catalog
     public static List<CatalogSite> Defaults() => new()
     {
         new() { Name = "Google Vidéos", Url = "https://www.google.com", SearchUrl = "https://www.google.com/search?tbm=vid&hl=fr&q={q}", Engine = true, Type = "Moteur", Note = "Vidéos de tout le web" },
-        new() { Name = "DuckDuckGo", Url = "https://html.duckduckgo.com", SearchUrl = "https://html.duckduckgo.com/html/?q={q}", Engine = true, Type = "Moteur", Note = "Recherche web, léger" },
-        new() { Name = "Bing", Url = "https://www.bing.com", SearchUrl = "https://www.bing.com/search?setlang=fr&q={q}", Engine = true, Search = false, Type = "Moteur", Note = "Recherche web" },
-        new() { Name = "Brave Search", Url = "https://search.brave.com", SearchUrl = "https://search.brave.com/videos?q={q}", Engine = true, Search = false, Type = "Moteur", Note = "Vidéos de tout le web" },
+        new() { Name = "DuckDuckGo", Url = "https://html.duckduckgo.com", SearchUrl = "https://html.duckduckgo.com/html/?q={q}%20vid%C3%A9o%20streaming", Engine = true, Type = "Moteur", Note = "Recherche web, léger" },
+        new() { Name = "Bing", Url = "https://www.bing.com", SearchUrl = "https://www.bing.com/search?setlang=fr&q={q}%20vid%C3%A9o", Engine = true, Search = false, Type = "Moteur", Note = "Recherche web" },
+        new() { Name = "Brave Search", Url = "https://search.brave.com", SearchUrl = "https://search.brave.com/videos?q={q}", Engine = true, Type = "Moteur", Note = "Vidéos de tout le web" },
         new() { Name = "Yandex Vidéo", Url = "https://yandex.com", SearchUrl = "https://yandex.com/video/search?text={q}", Engine = true, Search = false, Type = "Moteur", Note = "Vidéos de tout le web" },
         new() { Name = "YouTube", Url = "https://www.youtube.com", SearchUrl = "https://www.youtube.com/results?search_query={q}", Type = "Tout", Note = "Chaînes officielles, épisodes gratuits" },
         new() { Name = "Muse Asia", Url = "https://www.youtube.com/@MuseAsia", SearchUrl = "https://www.youtube.com/@MuseAsia/search?query={q}", Type = "Anime", Note = "Chaîne officielle, épisodes gratuits" },
@@ -52,7 +52,7 @@ public static class Catalog
         {
             var same = list.Find(x => string.Equals(x.Url.TrimEnd('/'), d.Url.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
             if (same == null) list.Add(d);
-            else { if (same.SearchUrl.Length == 0) same.SearchUrl = d.SearchUrl; same.Engine = d.Engine; }
+            else { if (same.SearchUrl.Length == 0 || d.Engine) same.SearchUrl = d.SearchUrl; same.Engine = d.Engine; }
         }
         return list;
     }
