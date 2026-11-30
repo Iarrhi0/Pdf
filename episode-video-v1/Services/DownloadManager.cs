@@ -286,6 +286,7 @@ public sealed class DownloadManager : IDisposable
             {
                 await ChooseBestStreamAsync(job, ctx);
                 KeepOrClearWork(job, work);
+                CheckNotOtherEpisode(job);
                 Set(job, gen, JobState.Download, $"Téléchargement • {job.Kind} • {job.QualityLabel}");
                 final = await Download(job, ctx, targetNoExt);
             }
@@ -300,6 +301,7 @@ public sealed class DownloadManager : IDisposable
                 await ResolveAsync(job, gen, token);
                 await ChooseBestStreamAsync(job, ctx);
                 KeepOrClearWork(job, work);
+                CheckNotOtherEpisode(job);
                 Set(job, gen, JobState.Download, $"Téléchargement • {job.Kind} • {job.QualityLabel}");
                 final = await Download(job, ctx, targetNoExt);
             }
@@ -318,6 +320,16 @@ public sealed class DownloadManager : IDisposable
                 if (job.MediaUrl.Length > 0) AdUrls.TryAdd(job.MediaUrl, 0);
                 try { File.Delete(final); } catch { }
                 throw new InvalidDataException($"Vidéo de {secs:0} s seulement : c'était une pub. Nouvelle recherche du vrai épisode…");
+            }
+
+            // même fichier (au octet près) qu'un autre épisode de la série : le lecteur n'avait pas changé d'épisode
+            var twin = Snapshot().FirstOrDefault(o => o.Id != job.Id && o.State == JobState.Saved && o.Series == job.Series && o.Number != job.Number
+                                                   && o.Target.Length > 0 && File.Exists(o.Target) && new FileInfo(o.Target).Length == len);
+            if (twin != null)
+            {
+                if (job.MediaUrl.Length > 0) job.BadMedia.Add(job.MediaUrl);
+                try { File.Delete(final); } catch { }
+                throw new InvalidDataException($"Même vidéo que « {twin.Title} » : le lecteur n'avait pas changé d'épisode. Nouvel essai…");
             }
 
             EnsureGen(job, gen);
@@ -382,6 +394,17 @@ public sealed class DownloadManager : IDisposable
 
     /// <summary>Parmi les flux HLS vus sur la page, garde le plus long (une pub dure quelques secondes).</summary>
     /// <summary>Les morceaux déjà reçus ne sont gardés que s'ils viennent de la même source (sinon vidéo mélangée).</summary>
+    /// <summary>Le flux trouvé est déjà celui d'un autre épisode de la même série : mauvais épisode, on cherche ailleurs.</summary>
+    private void CheckNotOtherEpisode(DownloadJob job)
+    {
+        if (job.MediaUrl.Length == 0) return;
+        var other = Snapshot().FirstOrDefault(o => o.Id != job.Id && o.Series == job.Series && o.Number != job.Number && o.MediaUrl == job.MediaUrl
+                                                 && o.State is JobState.Download or JobState.Saved or JobState.Engine5);
+        if (other == null) return;
+        job.BadMedia.Add(job.MediaUrl);
+        throw new InvalidDataException($"Flux identique à « {other.Title} » : mauvais épisode capté. Nouvel essai…");
+    }
+
     private void KeepOrClearWork(DownloadJob job, string work)
     {
         if (job.WorkSource >= 0 && job.WorkSource != job.LastServer) { TryDelete(work); Directory.CreateDirectory(work); job.ReceivedBytes = 0; }
@@ -390,8 +413,8 @@ public sealed class DownloadManager : IDisposable
 
     private async Task ChooseBestStreamAsync(DownloadJob job, DownloadContext ctx)
     {
-        job.Alternates.RemoveAll(a => AdUrls.ContainsKey(a));
-        if (job.MediaUrl.Length > 0 && AdUrls.ContainsKey(job.MediaUrl)) { job.MediaUrl = job.Alternates.FirstOrDefault() ?? ""; job.Kind = job.MediaUrl.Length == 0 ? MediaKind.Unknown : UrlTools.KindOf(job.MediaUrl); }
+        job.Alternates.RemoveAll(a => AdUrls.ContainsKey(a) || job.BadMedia.Contains(a));
+        if (job.MediaUrl.Length > 0 && (AdUrls.ContainsKey(job.MediaUrl) || job.BadMedia.Contains(job.MediaUrl))) { job.MediaUrl = job.Alternates.FirstOrDefault() ?? ""; job.Kind = job.MediaUrl.Length == 0 ? MediaKind.Unknown : UrlTools.KindOf(job.MediaUrl); }
         if (job.MediaUrl.Length == 0) throw new InvalidDataException("Seule la pub a été vue. Nouvelle recherche du vrai épisode…");
         // vidéo directe (mp4…) : pubs pré-roll souvent en mp4 → vérifier la durée avant de télécharger
         if (job.Kind == MediaKind.Direct && _tools.Ffmpeg != null)
@@ -440,7 +463,7 @@ public sealed class DownloadManager : IDisposable
         if (startServer > 0) Set(job, gen, JobState.Render, $"Essai d'une autre source (n° {startServer + 1})…");
         var found = await _resolver.ResolveAsync(job.Url, token, job.ClickRef, startServer, (idx, name) => { job.LastServer = idx; job.ServerName = name; });
         EnsureGen(job, gen);
-        found = found.Where(m => !AdUrls.ContainsKey(m.Url)).ToList();
+        found = found.Where(m => !AdUrls.ContainsKey(m.Url) && !job.BadMedia.Contains(m.Url)).ToList();
         var pick = MediaSniffer.Pick(found, job.Quality);
         if (pick != null)
         {

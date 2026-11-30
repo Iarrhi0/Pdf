@@ -38,13 +38,13 @@ if(q.get('srv')==='a'){document.getElementById('ov').textContent='media could no
 else document.getElementById('ov').addEventListener('click',function(e){if(!e.isTrusted)return;this.remove();fetch(B+'/ad/index.m3u8');fetch(B+'/ad/pub.mp4');setTimeout(function(){fetch(B+'/ep'+ep+'/master.m3u8').then(function(){return fetch(B+'/ep'+ep+'/index.m3u8');});},6000);});</script></body></html>''')
 rows = lambda: ''.join(f'<div class="row"><span>&#9654;</span><div class="name">Episode {i}</div></div>' for i in range(1, 4))
 open(os.path.join(root, 'index.html'), 'w', encoding='utf-8').write(f'''<!doctype html><html><head><meta charset="utf-8"><title>Les Testons - Saison 1 en Streaming VF et VOSTFR</title></head>
-<body style="font-family:sans-serif;background:#111;color:#eee"><form action="/recherche.html" method="get"><input type="search" name="story" placeholder="Rechercher un film, une série..."></form><h1>Les Testons - Saison 1</h1>
-<div><a href="javascript:void(0)" class="fsctab" data-player="a">ServeurA</a> <a href="javascript:void(0)" class="fsctab" data-player="b">ServeurB</a></div>
+<body style="font-family:sans-serif;background:#111;color:#eee"><form action="/recherche.html" method="get"><input type="search" name="story" placeholder="Rechercher un film, une série..."></form><h1>Les Testons</h1>
+<ul style="display:flex;gap:16px;list-style:none;padding:0"><li data-x="a" style="cursor:pointer;padding:6px">Lecteur 1</li><li data-x="b" style="cursor:pointer;padding:6px">Lecteur 2</li></ul>
 <div id="pl" style="width:640px;height:360px;background:#000"></div>
 <div style="display:flex;gap:20px"><div><div>VF</div><div class="list">{rows()}</div></div><div><div>VOSTFR</div><div class="list">{rows()}</div></div></div>
 <script>var cur=null,srv='a';function load(){{if(!cur)return;document.getElementById('pl').innerHTML='<iframe src="http://127.0.0.1:8766/player.html?srv='+srv+'&ep='+cur+'" width=640 height=360></iframe>';}}
-document.querySelectorAll('.fsctab').forEach(function(t){{t.addEventListener('click',function(e){{if(!e.isTrusted)return;srv=t.dataset.player;load();}});}});
-fetch('/ad/index.m3u8');var popped=false;document.addEventListener('click',function(){{if(!popped){{popped=true;window.open('http://pub-popup.test/');}}}},true);
+document.querySelectorAll('li[data-x]').forEach(function(t){{t.addEventListener('click',function(e){{if(!e.isTrusted)return;srv=t.dataset.x;load();}});}});
+fetch('/ad/index.m3u8');var popped=false;document.addEventListener('click',function(e){{if(!popped){{popped=true;window.open('http://pub-popup.test/');e.stopPropagation();e.preventDefault();}}}},true);
 document.querySelectorAll('.row').forEach(function(r){{r.addEventListener('click',function(e){{if(!e.isTrusted)return;var n=r.querySelector('.name').textContent.replace(/\\D/g,'');
 cur=n;load();}});}});</script></body></html>''')
 print('ok')

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Threading;
 
@@ -26,6 +27,8 @@ public sealed class DownloadJob
     public int LastServer { get; set; }
     /// <summary>Source des morceaux déjà présents dans le dossier de travail (-1 = inconnue).</summary>
     public int WorkSource { get; set; } = -1;
+    /// <summary>Flux reconnus comme appartenant à un autre épisode (pour ce job seulement).</summary>
+    public HashSet<string> BadMedia { get; } = new();
     public string ServerName { get; set; } = "";
     /// <summary>Qualité voulue (hauteur en pixels, 0 = meilleure).</summary>
     public int Quality { get; set; }

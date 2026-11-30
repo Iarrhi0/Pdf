@@ -23,7 +23,7 @@ public sealed class AppSettings
     public bool Compact { get; set; }
     public int SettingsVersion { get; set; }
     public int SpeedLimitKBps { get; set; } = 0;
-    public int AutoRetry { get; set; } = 3;
+    public int AutoRetry { get; set; } = 5;
     public bool StartPaused { get; set; }
     /// <summary>Qualité par défaut : hauteur en pixels (0 = meilleure disponible).</summary>
     public int DefaultQuality { get; set; } = 720;
@@ -49,6 +49,7 @@ public sealed class AppSettings
     {
         MaxParallel = Math.Clamp(MaxParallel, 1, 8);
         if (SettingsVersion < 2) { if (Connections < 16) Connections = 16; if (ConnectionsPerHost < 48) ConnectionsPerHost = 48; SettingsVersion = 2; } // moteur accéléré
+        if (SettingsVersion < 3) { if (AutoRetry < 5) AutoRetry = 5; SettingsVersion = 3; } // plus d'essais = plus de lecteurs essayés
         Connections = Math.Clamp(Connections, 1, 32);
         ConnectionsPerHost = Math.Clamp(ConnectionsPerHost, 2, 96);
         SpeedLimitKBps = Math.Clamp(SpeedLimitKBps, 0, 1_000_000);

@@ -38,7 +38,12 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
     private const string ServerTabsJs = @"(function(n){var sel='[data-player],[data-server],[data-embed],[data-lecteur],[data-link],[class*=""server""],[class*=""lecteur""],[class*=""fsctab""],[class*=""player-option""],[class*=""source-btn""]';
 var list=[];document.querySelectorAll(sel).forEach(function(e){var t=(e.innerText||'').trim();if(!t||t.length>24||e.tagName==='IFRAME'||e.tagName==='IMG')return;var r=e.getBoundingClientRect();if(r.width<10||r.height<8)return;
 if(list.some(function(o){return o.contains(e)||e.contains(o);}))return;list.push(e);});
+if(list.length<2){var rx=/^(lecteur|serveur|server|player|source|link|lien)\s*#?\d{1,2}$|^(vidzy|uqload|netu|voe|dood|doodstream|streamtape|filemoon|vidmoly|sibnet|mixdrop|upstream|lulustream|streamwish|vidoza|vidguard|myvi|sendvid|ok\.ru|vk|smoothpre|vidhide|mp4upload)$/i;
+document.querySelectorAll('body *').forEach(function(e){if(e.children.length>2||e.tagName==='SCRIPT'||e.tagName==='STYLE'||e.tagName==='OPTION')return;var t=(e.innerText||'').trim();if(!t||t.length>20||!rx.test(t))return;var r=e.getBoundingClientRect();if(r.width<10||r.height<8)return;
+if(list.some(function(o){return o.contains(e)||e.contains(o);}))return;list.push(e);});}
 if(n<0)return JSON.stringify({count:list.length});if(!list[n])return '';var e=list[n];e.scrollIntoView({block:'center'});var r=e.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2,name:(e.innerText||'').trim()});})";
+
+    private const string FramesSigJs = @"(function(){var a=[];document.querySelectorAll('iframe,video,source').forEach(function(f){a.push(f.src||f.currentSrc||'');});var act=document.querySelector('.active,.selected,[aria-selected=true],[aria-current]');return a.join('|')+'#'+(act?(act.innerText||'').trim().slice(0,30):'');})()";
 
     private const string PlayerRectJs = @"(function(){var best=null,a=0;document.querySelectorAll('iframe,video').forEach(function(e){var r=e.getBoundingClientRect();var s=r.width*r.height;if(s>a&&r.width>200&&r.height>120){a=s;best=e;}});
 if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2});})()";
@@ -180,8 +185,20 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                             await s.View.CoreWebView2.ExecuteScriptAsync(SeriesJs);
                             string rect = await s.View.CoreWebView2.ExecuteScriptAsync($"(function(){{var g=(window.__esvEp||[])[{int.Parse(parts[0])}];if(!g||!g[{int.Parse(parts[1])}])return '';var el=g[{int.Parse(parts[1])}];el.scrollIntoView({{block:'center'}});var r=el.getBoundingClientRect();return JSON.stringify({{x:r.left+r.width/2,y:r.top+r.height/2}});}})()");
                             if (rect.Length < 5) return "no";
+                            string before = await s.View.CoreWebView2.ExecuteScriptAsync(FramesSigJs);
                             s.Sniffer.Reset(url); // ignore ce qui a été vu avant le clic (pubs)
                             await TrustedClick(s.View.CoreWebView2, rect);
+                            // 1er clic souvent avalé par une pub : on vérifie que le lecteur a changé, sinon on reclique
+                            for (int k = 0; k < 3; k++)
+                            {
+                                await Task.Delay(1500);
+                                string after = await s.View.CoreWebView2.ExecuteScriptAsync(FramesSigJs);
+                                if (after != before) { StartupLogger.Log("RESOLVE", $"épisode {clickRef} : lecteur changé (essai {k + 1})"); break; }
+                                s.Sniffer.Reset(url);
+                                rect = await s.View.CoreWebView2.ExecuteScriptAsync($"(function(){{var g=(window.__esvEp||[])[{int.Parse(parts[0])}];if(!g||!g[{int.Parse(parts[1])}])return '';var el=g[{int.Parse(parts[1])}];el.scrollIntoView({{block:'center'}});var r=el.getBoundingClientRect();return JSON.stringify({{x:r.left+r.width/2,y:r.top+r.height/2}});}})()");
+                                if (rect.Length > 5) await TrustedClick(s.View.CoreWebView2, rect);
+                                if (k == 2) StartupLogger.Log("RESOLVE", $"épisode {clickRef} : lecteur inchangé après 4 clics");
+                            }
                             return "ok";
                         }
                         catch { return "no"; }
@@ -193,7 +210,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             var start = DateTime.Now;
             DateTime? firstFound = null;
             int round = 0, server = 0, serverRounds = 0, serverCount = -1, tried = 1;
-            string serverName = "";
+            string serverName = "", lastSig = "";
             var durations = new Dictionary<string, double>();
             async Task<int> CountServers()
             {
@@ -202,11 +219,17 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             }
             async Task ClickServer(int idx)
             {
+                lastSig = await Ui(async () => { try { return await s.View.CoreWebView2.ExecuteScriptAsync(FramesSigJs); } catch { return ""; } });
                 string r = await Ui(async () =>
                 {
                     try { string rect = await s.View.CoreWebView2.ExecuteScriptAsync(ServerTabsJs + $"({idx})"); await TrustedClick(s.View.CoreWebView2, rect); return rect; } catch { return ""; }
                 });
                 try { using var d = JsonDocument.Parse(JsonSerializer.Deserialize<string>(r) ?? "{}"); serverName = d.RootElement.TryGetProperty("name", out var nm) ? nm.GetString() ?? "" : ""; } catch { }
+                StartupLogger.Log("RESOLVE", $"{url} {clickRef} : lecteur {idx + 1}/{serverCount} « {serverName} »");
+                // clic avalé par une pub : on reclique une fois si le lecteur n'a pas bougé
+                await Task.Delay(1500, token);
+                string sig2 = await Ui(async () => { try { return await s.View.CoreWebView2.ExecuteScriptAsync(FramesSigJs); } catch { return ""; } });
+                if (sig2 == lastSig) { s.Sniffer.Reset(url); await Ui(async () => { try { await TrustedClick(s.View.CoreWebView2, await s.View.CoreWebView2.ExecuteScriptAsync(ServerTabsJs + $"({idx})")); } catch { } return 0; }); }
             }
             // réparation : on commence directement par une autre source (celle qui a marché, ou la suivante)
             if (startServer > 0)
@@ -257,6 +280,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                     return 0;
                 });
             }
+            StartupLogger.Log("RESOLVE", $"{url} {clickRef} : fin, lecteur {server + 1}/{Math.Max(serverCount, 1)} « {serverName} », {s.Sniffer.Snapshot().Count} flux vus");
             try { onServer?.Invoke(server, serverName); } catch { }
             return s.Sniffer.Snapshot();
         }
@@ -402,10 +426,35 @@ var groups=[],keys=[],btn=[];cand.forEach(function(c){var a=c.el.parentElement;w
 var lab='';var ps=a.previousElementSibling;if(ps)lab=(ps.innerText||'').trim().split('\n')[0];if(!lab&&a.parentElement)lab=(a.parentElement.innerText||'').trim().split('\n')[0];
 btn.push({n:c.n,t:(c.el.innerText||'').trim(),g:gi,i:groups[gi].length-1,l:lab.slice(0,20)});});
 window.__esvEp=groups;
-var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textContent)||document.title||'').trim().slice(0,120),items:out,buttons:btn});})()";
+var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textContent)||document.title||'').trim().slice(0,120),dt:(document.title||'').slice(0,160),items:out,buttons:btn});})()";
 
     /// <summary>Analyse le résultat de SeriesJs : garde le plus grand groupe de liens d'épisodes de même forme.</summary>
     public static (string Series, List<EpisodeItem> Items) ParseSeries(string json, string pageUrl)
+    {
+        var r = ParseSeriesCore(json, pageUrl);
+        string pageTitle = "";
+        try { using var d = JsonDocument.Parse(JsonSerializer.Deserialize<string>(json) ?? "{}"); pageTitle = (d.RootElement.GetProperty("title").GetString() ?? "") + " | " + (d.RootElement.TryGetProperty("dt", out var dt) ? dt.GetString() : ""); } catch { }
+        string series = EnsureSeason(r.Series, pageUrl, pageTitle);
+        foreach (var it in r.Items) if (it.Series == r.Series) it.Series = series;
+        return (series, r.Items);
+    }
+
+    /// <summary>Ajoute « Saison N » au nom de la série s'il manque (sinon S2 et S3 tombent dans le même dossier et passent pour des doublons).</summary>
+    public static string EnsureSeason(string series, string pageUrl, string pageTitle = "")
+    {
+        if (string.IsNullOrWhiteSpace(series) || Regex.IsMatch(series, @"\b(saison|season|s)\s*\d+\b|\bpart(ie)?\s*\d+\b", RegexOptions.IgnoreCase)) return series;
+        string url = pageUrl;
+        try { url = Uri.UnescapeDataString(new Uri(pageUrl).AbsolutePath); } catch { }
+        foreach (var src in new[] { pageTitle, url })
+        {
+            var m = Regex.Match(src ?? "", @"(?:saison|season)[\s\-_]*0*(\d{1,2})(?!\d)", RegexOptions.IgnoreCase);
+            if (!m.Success) m = Regex.Match(src ?? "", @"(?:^|[\s\-_/])s0*(\d{1,2})(?=[\s\-_.]|e\d|$)", RegexOptions.IgnoreCase);
+            if (m.Success) return UrlTools.Sanitize($"{series} - Saison {int.Parse(m.Groups[1].Value)}");
+        }
+        return series;
+    }
+
+    private static (string Series, List<EpisodeItem> Items) ParseSeriesCore(string json, string pageUrl)
     {
         try
         {
@@ -464,6 +513,6 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
         t = Regex.Replace(t, @"\s*(épisode|episode|ep)\s*\d+.*$", "", RegexOptions.IgnoreCase).Trim();
         t = Regex.Replace(t, @"[\s\-–(\[]*(vostfr|vf|vosta|multi)[\s)\]]*$", "", RegexOptions.IgnoreCase).Trim();
         if (t.Length < 2 || t.Length > 80) t = UrlTools.GuessSeries(pageUrl);
-        return UrlTools.Sanitize(t);
+        return EnsureSeason(UrlTools.Sanitize(t), pageUrl, title);
     }
 }

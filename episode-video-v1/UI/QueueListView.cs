@@ -62,6 +62,11 @@ public sealed class QueueListView : ListView
         {
             try { TopItem = Items[top]; } catch { }
         }
+        else if (items.Count > 0)
+        {
+            // liste raccourcie (historique effacé) : on remonte en haut, sinon la vue reste défilée dans le vide
+            try { EnsureVisible(0); TopItem = Items[0]; } catch { }
+        }
         Invalidate();
     }
 
