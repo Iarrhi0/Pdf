@@ -22,12 +22,13 @@ python "$here\make_site.py" "$env:TEMP\site" "$ff" | Out-Null
 $s1 = Start-Process python -ArgumentList "`"$here\server.py`"","`"$env:TEMP\site`"","8765" -PassThru -WindowStyle Hidden
 $s2 = Start-Process python -ArgumentList "`"$here\server.py`"","`"$env:TEMP\site`"","8766" -PassThru -WindowStyle Hidden
 Start-Sleep 2
-$env:ESV_URL="http://127.0.0.1:8765/index.html"; $env:ESV_AUTOSERIES="1"; $env:ESV_SEARCH="testons"; $env:ESV_SEARCH_YT="les simpson"
+$env:ESV_URL="http://127.0.0.1:8765/index.html"; $env:ESV_AUTOSERIES="1"; $env:ESV_SEARCH="testons"; $env:ESV_SEARCH_YT="les simpson"; $env:ESV_COMPACT="1"
 $p = Start-Process $exe -WorkingDirectory $inst -PassThru
 Start-Sleep 30; Shot "$Res\1.png"
 Start-Sleep 240; Shot "$Res\2.png"
 $log += "vivant=$(-not $p.HasExited)"
 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+$log += "réglages : " + ((Get-Content "$data\settings.json" -Raw) -replace "\s+"," " | Select-String -Pattern "\"(Connections|ConnectionsPerHost|MaxParallel|Compact)\":\s*\w+" -AllMatches | ForEach-Object { $_.Matches.Value -join ", " })
 Copy-Item "$data\download-queue.json" "$Res\queue.json" -ErrorAction SilentlyContinue
 Get-ChildItem $vids -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
   $info = & $ff -hide_banner -i $_.FullName 2>&1 | Select-String "Duration|Stream" | ForEach-Object { $_.ToString().Trim() }

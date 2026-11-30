@@ -15,11 +15,13 @@ public sealed class AppSettings
     public string FileNameTemplate { get; set; } = "{serie} - {titre}";
     public bool SkipExisting { get; set; } = true;
 
-    public int MaxParallel { get; set; } = 2;
+    public int MaxParallel { get; set; } = 3;
     /// <summary>Connexions simultanées par fichier (moteur multi-connexion).</summary>
-    public int Connections { get; set; } = 8;
+    public int Connections { get; set; } = 16;
     /// <summary>Connexions max vers un même serveur, toutes vidéos confondues (évite les blocages).</summary>
-    public int ConnectionsPerHost { get; set; } = 12;
+    public int ConnectionsPerHost { get; set; } = 48;
+    public bool Compact { get; set; }
+    public int SettingsVersion { get; set; }
     public int SpeedLimitKBps { get; set; } = 0;
     public int AutoRetry { get; set; } = 3;
     public bool StartPaused { get; set; }
@@ -45,9 +47,10 @@ public sealed class AppSettings
 
     public void Normalize()
     {
-        MaxParallel = Math.Clamp(MaxParallel, 1, 6);
-        Connections = Math.Clamp(Connections, 1, 16);
-        ConnectionsPerHost = Math.Clamp(ConnectionsPerHost, 2, 32);
+        MaxParallel = Math.Clamp(MaxParallel, 1, 8);
+        if (SettingsVersion < 2) { if (Connections < 16) Connections = 16; if (ConnectionsPerHost < 48) ConnectionsPerHost = 48; SettingsVersion = 2; } // moteur accéléré
+        Connections = Math.Clamp(Connections, 1, 32);
+        ConnectionsPerHost = Math.Clamp(ConnectionsPerHost, 2, 96);
         SpeedLimitKBps = Math.Clamp(SpeedLimitKBps, 0, 1_000_000);
         AutoRetry = Math.Clamp(AutoRetry, 0, 6);
         if (DefaultQuality is not (0 or 360 or 480 or 720 or 1080)) DefaultQuality = 720;

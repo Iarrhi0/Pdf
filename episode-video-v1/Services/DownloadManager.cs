@@ -60,7 +60,7 @@ public sealed class DownloadManager : IDisposable
         var handler = new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
-            MaxConnectionsPerServer = 64,
+            MaxConnectionsPerServer = 256,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             ConnectTimeout = TimeSpan.FromSeconds(20),
             UseCookies = false
@@ -76,7 +76,7 @@ public sealed class DownloadManager : IDisposable
     {
         _settings.Normalize();
         Limiter.BytesPerSecond = (long)_settings.SpeedLimitKBps * 1024;
-        HostGate.PerHost = _settings.ConnectionsPerHost;
+        HostGate.PerHost = Math.Max(_settings.ConnectionsPerHost, _settings.Connections * _settings.MaxParallel); // plusieurs épisodes sur le même serveur vidéo : chacun garde ses connexions
         Notify(true);
     }
 
@@ -193,6 +193,8 @@ public sealed class DownloadManager : IDisposable
     public void ResumeAll() { foreach (var j in Snapshot().Where(x => x.State == JobState.Paused)) Resume(j.Id); }
     public void StopAll() { foreach (var j in Snapshot().Where(x => x.State is JobState.Queued or JobState.Paused || x.State.IsRunning())) Stop(j.Id); }
     public void RetryErrors() { foreach (var j in Snapshot().Where(x => x.State == JobState.Error)) Resume(j.Id); }
+    /// <summary>Vide l'historique de la file (terminés, erreurs, arrêtés) — les fichiers téléchargés restent sur le disque.</summary>
+    public void ClearHistory() { foreach (var j in Snapshot().Where(x => x.State is JobState.Saved or JobState.Error or JobState.Stopped)) Remove(j.Id, false); }
     public void ClearFinished() { foreach (var j in Snapshot().Where(x => x.State == JobState.Saved)) Remove(j.Id); }
 
     // ───────── planificateur ─────────

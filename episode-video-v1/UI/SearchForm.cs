@@ -91,7 +91,7 @@ public sealed class SearchForm : ThemedForm
             {
                 if (cts.IsCancellationRequested || IsDisposed) return;
                 _view.BeginUpdate();
-                foreach (var h in hits.Where(h => seen.Add(h.Url)))
+                foreach (var h in hits.Where(h => seen.Add(h.Url) && seen.Add(h.Site + "|" + h.Title.ToLowerInvariant())))
                     _view.Items.Add(new ListViewItem(new[] { h.Title, h.Site, h.Url }) { Tag = h });
                 _view.EndUpdate();
                 done++; total += hits.Count;

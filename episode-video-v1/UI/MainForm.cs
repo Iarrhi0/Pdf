@@ -45,6 +45,10 @@ public sealed class MainForm : ThemedForm
     private ModernButton _capture = null!, _dlBtn = null!, _pauseToggle = null!;
     private ComboBox _quality = null!;
     private EpisodeResolver? _resolver;
+    private ModernButton _compactBtn = null!;
+    private Control? _navBar, _actionsBar;
+    private bool _dirty = true;
+    private DateTime _lastRefresh;
     private DownloadManager? _downloads;
     private CoreWebView2Environment? _env;
     private bool _closing, _refreshPending, _busy;
@@ -72,7 +76,7 @@ public sealed class MainForm : ThemedForm
         Shown += async (_, _) => { ApplySplitter(); await InitAsync(); };
         FormClosing += OnClosing;
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized && _settings.MinimizeToTray) Hide(); };
-        _timer.Tick += (_, _) => Refresh2();
+        _timer.Tick += (_, _) => { if (_dirty || (DateTime.Now - _lastRefresh).TotalSeconds >= 2) Refresh2(); };
         _clipTimer.Tick += (_, _) => CheckClipboard();
     }
 
@@ -146,7 +150,10 @@ public sealed class MainForm : ThemedForm
         var tl = Ui.Label("File de téléchargement", Theme.H2, Theme.Text, DockStyle.Fill); tl.TextAlign = ContentAlignment.MiddleLeft;
         _pauseToggle = new ModernButton("Tout mettre en pause", Glyph.Pause, Theme.Orange, 30) { Dock = DockStyle.Right };
         _pauseToggle.Click += (_, _) => TogglePause();
-        title.Controls.Add(tl); title.Controls.Add(_pauseToggle);
+        _compactBtn = new ModernButton("", Glyph.Down, Theme.Surface3, 30) { Dock = DockStyle.Right, Width = 38 };
+        _compactBtn.Click += (_, _) => SetCompact(!_settings.Compact);
+        _tips.SetToolTip(_compactBtn, "Fenêtre réduite : file seule, navigateur en veille (plus léger)");
+        title.Controls.Add(tl); title.Controls.Add(_pauseToggle); title.Controls.Add(new Panel { Dock = DockStyle.Right, Width = 6 }); title.Controls.Add(_compactBtn);
         var chips = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 54, WrapContents = false };
         chips.Controls.AddRange(new Control[] { _cActive, _cQueued, _cPaused, _cSaved, _cErr });
         chips.Resize += (_, _) => { int w = Math.Max(70, (chips.ClientSize.Width - 32) / 5); foreach (Control c in chips.Controls) c.Width = w; };
@@ -155,7 +162,7 @@ public sealed class MainForm : ThemedForm
         {
             Small("Tout arrêter", Glyph.Stop, () => _downloads?.StopAll()),
             Small("Réessayer erreurs", Glyph.Retry, () => _downloads?.RetryErrors()),
-            Small("Effacer terminés", Glyph.Clear, () => _downloads?.ClearFinished())
+            Small("Effacer l'historique", Glyph.Clear, ClearHistory)
         });
         var jobBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true, Padding = new Padding(0, 4, 0, 0) };
         jobBar.Controls.AddRange(new Control[]
@@ -196,6 +203,7 @@ public sealed class MainForm : ThemedForm
         footer.Controls.Add(_footerLeft); footer.Controls.Add(_footerRight);
 
         Controls.Add(_split); Controls.Add(footer); Controls.Add(actions); Controls.Add(nav); Controls.Add(_header);
+        _navBar = nav; _actionsBar = actions;
     }
 
     private ModernButton IconBtn(string g, string tip, Action a) { var b = new ModernButton("", g, Theme.Surface3, 34) { Margin = new Padding(2, 3, 2, 3) }; b.Click += (_, _) => a(); _tips.SetToolTip(b, tip); return b; }
@@ -265,11 +273,11 @@ public sealed class MainForm : ThemedForm
             core.WebMessageReceived += (_, e) => { string m; try { m = e.TryGetWebMessageAsString(); } catch { return; } if (m.StartsWith("esv-key:")) BeginInvoke(new Action(() => WebKey(m[8..]))); };
 
             _header.SetStatus("Préparation du moteur…", Theme.Orange);
-            _resolver = new EpisodeResolver(this, _env, 2);
+            _resolver = new EpisodeResolver(this, _env, 3);
             await _resolver.InitializeAsync(_settings.BlockAds ? _ads : null);
             string ua = core.Settings.UserAgent;
             _downloads = new DownloadManager(_settings, _resolver, _tools, CookiesFor, ua);
-            _downloads.Changed += () => { if (_closing || _refreshPending || !IsHandleCreated) return; _refreshPending = true; BeginInvoke(new Action(() => { _refreshPending = false; Refresh2(); })); };
+            _downloads.Changed += () => _dirty = true; // l'affichage se met à jour au rythme du minuteur (fluide même avec 8 téléchargements)
             _downloads.JobSaved += j => BeginInvoke(new Action(() => { if (_settings.NotifyEach) Balloon("Vidéo téléchargée ✓", j.DisplayName); }));
             _downloads.QueueDrained += (s, e) => BeginInvoke(new Action(() => Drained(s, e)));
             _lastBytes = _downloads.TotalBytes;
@@ -282,6 +290,8 @@ public sealed class MainForm : ThemedForm
             else if (string.IsNullOrWhiteSpace(_settings.HomeUrl)) Home(); else Navigate(_settings.HomeUrl);
             _header.SetStatus($"Prêt • {_settings.Connections} connexions par vidéo • {AppSettings.QualityText(_settings.DefaultQuality)}", Theme.Green);
             StartupLogger.Log("INIT", "Prêt");
+            if (_settings.Compact) SetCompact(true);
+            if (Environment.GetEnvironmentVariable("ESV_COMPACT") == "1") { var ct = new System.Windows.Forms.Timer { Interval = 60000 }; ct.Tick += (_, _) => { ct.Stop(); SetCompact(true); }; ct.Start(); }
             string? testSearch = Environment.GetEnvironmentVariable("ESV_SEARCH");
             if (!string.IsNullOrEmpty(testSearch) && !string.IsNullOrEmpty(testUrl))
                 _ = Task.Run(async () =>
@@ -361,6 +371,47 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
 <div class='t'><b>3. Qualité</b>Choisis 360p, 480p, 720p ou 1080p avant d'ajouter.</div></div>
 <h2>Catalogue</h2><div class='g'>CARDS</div></div></html>";
         _browser.CoreWebView2.NavigateToString(html.Replace("CARDS", cards));
+    }
+
+    private void ClearHistory()
+    {
+        _downloads?.ClearHistory();
+        _settings.History.Clear();
+        SettingsStore.Save(_settings);
+        ShowInfo("Historique effacé • tes vidéos téléchargées sont toujours dans le dossier.", ("Ouvrir le dossier", Theme.Surface3, () => { Explorer(_settings.DownloadFolder); HideInfo(); }));
+    }
+
+    /// <summary>Fenêtre réduite : seulement la file ; le navigateur est mis en veille (moins de CPU / RAM).</summary>
+    private async void SetCompact(bool on)
+    {
+        _settings.Compact = on;
+        SuspendLayout();
+        if (_navBar != null) _navBar.Visible = !on;
+        if (_actionsBar != null) _actionsBar.Visible = !on;
+        _split.Panel1Collapsed = on;
+        _compactBtn.GlyphText = on ? Glyph.Up : Glyph.Down;
+        _tips.SetToolTip(_compactBtn, on ? "Agrandir : revenir au navigateur" : "Fenêtre réduite : file seule, navigateur en veille (plus léger)");
+        if (on)
+        {
+            MinimumSize = new Size(560, 460);
+            if (WindowState == FormWindowState.Maximized) WindowState = FormWindowState.Normal;
+            Size = new Size(620, 720);
+        }
+        else
+        {
+            MinimumSize = new Size(1180, 680);
+            Size = new Size(Math.Max(_settings.WindowWidth, 1180), Math.Max(_settings.WindowHeight, 680));
+            ApplySplitter();
+        }
+        ResumeLayout(true);
+        SettingsStore.Save(_settings);
+        try
+        {
+            if (_browser.CoreWebView2 == null) return;
+            if (on) { _browser.Visible = false; await Task.Delay(300); await _browser.CoreWebView2.TrySuspendAsync(); }
+            else { _browser.Visible = true; _browser.CoreWebView2.Resume(); }
+        }
+        catch { }
     }
 
     private void OpenSearch(string query)
@@ -607,6 +658,8 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
     private void Refresh2()
     {
         if (_downloads == null || _closing) return;
+        _dirty = false; _lastRefresh = DateTime.Now;
+        if (WindowState == FormWindowState.Minimized) return;
         var s = _downloads.Snapshot();
         _queue.SetItems(s);
         int act = s.Count(j => j.State.IsRunning()), q = s.Count(j => j.State == JobState.Queued);
@@ -718,8 +771,8 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         _closing = true;
         _timer.Stop(); _clipTimer.Stop();
         _settings.WindowMaximized = WindowState == FormWindowState.Maximized;
-        if (WindowState == FormWindowState.Normal) { _settings.WindowWidth = Width; _settings.WindowHeight = Height; }
-        try { _settings.SplitterDistance = _split.SplitterDistance; } catch { }
+        if (WindowState == FormWindowState.Normal && !_settings.Compact) { _settings.WindowWidth = Width; _settings.WindowHeight = Height; }
+        if (!_settings.Compact) try { _settings.SplitterDistance = _split.SplitterDistance; } catch { }
         SettingsStore.Save(_settings);
         _tray.Visible = false; _tray.Dispose();
         _downloads?.Dispose();
