@@ -195,7 +195,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 // une vidéo n'est « trouvée » que si elle est assez longue : une pub de quelques secondes ne compte pas
                 foreach (var m in found.Where(m => m.Kind == MediaKind.Hls && !durations.ContainsKey(m.Url)).ToList())
                     durations[m.Url] = await HlsSeconds(m);
-                bool good = found.Any(m => (m.Kind == MediaKind.Hls && durations.TryGetValue(m.Url, out double d) && d >= 45) || m.Kind == MediaKind.Dash || m.Size > 5_000_000);
+                bool good = found.Any(m => !DownloadManager.AdUrls.ContainsKey(m.Url) && (m.Kind == MediaKind.Hls && durations.TryGetValue(m.Url, out double d) && d >= 45) || m.Kind == MediaKind.Dash || m.Size > 5_000_000);
                 if (good)
                 {
                     firstFound ??= DateTime.Now;

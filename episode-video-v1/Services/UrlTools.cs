@@ -11,6 +11,14 @@ public static class UrlTools
     private static readonly Regex EpRx = new(@"(?:episode|épisode|episodio|ep|e)[\s\-_.#:]*0*(\d{1,4}(?:[.,]\d)?)(?!\d)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex QualRx = new(@"(?<!\d)(2160|1440|1080|720|480|360|240)p?(?!\d)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    public static EpisodeSearchVideo.Models.MediaKind KindOf(string url)
+    {
+        string u = url.ToLowerInvariant();
+        if (u.Contains(".m3u8")) return EpisodeSearchVideo.Models.MediaKind.Hls;
+        if (u.Contains(".mpd")) return EpisodeSearchVideo.Models.MediaKind.Dash;
+        return EpisodeSearchVideo.Models.MediaKind.Direct;
+    }
+
     public static double? Episode(string text)
     {
         var m = EpRx.Match(Uri.UnescapeDataString(text ?? ""));

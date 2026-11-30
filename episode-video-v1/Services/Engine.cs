@@ -651,6 +651,34 @@ public sealed class Tools
         progress.Report("ffmpeg installé ✓");
     }
 
+    /// <summary>Durée (s) d'un fichier ou d'une URL via ffmpeg ; -1 si inconnue.</summary>
+    public async Task<double> DurationAsync(string input, string referer, string userAgent, CancellationToken token)
+    {
+        if (Ffmpeg == null) return -1;
+        try
+        {
+            var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+            psi.ArgumentList.Add("-hide_banner");
+            if (input.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                if (userAgent.Length > 0) { psi.ArgumentList.Add("-user_agent"); psi.ArgumentList.Add(userAgent); }
+                if (referer.Length > 0) { psi.ArgumentList.Add("-headers"); psi.ArgumentList.Add("Referer: " + referer + "\r\n"); }
+            }
+            psi.ArgumentList.Add("-i"); psi.ArgumentList.Add(input);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            cts.CancelAfter(TimeSpan.FromSeconds(25));
+            using var p = Process.Start(psi)!;
+            string err;
+            try { err = await p.StandardError.ReadToEndAsync(cts.Token); await p.WaitForExitAsync(cts.Token); }
+            catch (OperationCanceledException) { try { p.Kill(true); } catch { } token.ThrowIfCancellationRequested(); return -1; }
+            var m = Regex.Match(err, @"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)");
+            if (!m.Success) return -1;
+            return int.Parse(m.Groups[1].Value) * 3600 + int.Parse(m.Groups[2].Value) * 60 + double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { return -1; }
+    }
+
     public async Task RunFfmpegAsync(string video, string? audio, string output, CancellationToken token)
     {
         var args = new List<string> { "-y", "-hide_banner", "-loglevel", "error", "-i", video };

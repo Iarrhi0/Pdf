@@ -23,8 +23,11 @@ def real(folder, seconds):
             open(os.path.join(d, f[:-3] + '.png'), 'wb').write(PNG + data)
     open(os.path.join(d, 'index.m3u8'), 'w').write(txt.replace('.ts', '.png'))
 fake('ad', 1, 2.0, 1)
+if ffmpeg:  # pub pré-roll en MP4 direct de 10 s (> 2 Mo), comme sur Uqload
+    subprocess.run([ffmpeg, '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'mandelbrot=size=640x360:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=880',
+                    '-t', '10', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', '2400k', '-c:a', 'aac', os.path.join(root, 'ad', 'pub.mp4')], check=True)
 for ep in range(1, 4):
-    if ffmpeg: real(f'ep{ep}', 60)
+    if ffmpeg: real(f'ep{ep}', 90)
     else: fake(f'ep{ep}', 15, 4.0, 400)
     open(os.path.join(root, f'ep{ep}', 'master.m3u8'), 'w').write('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360\nindex.m3u8\n')
 # lecteur (autre origine) : ne démarre que sur un clic réel (isTrusted)
@@ -32,7 +35,7 @@ open(os.path.join(root, 'player.html'), 'w', encoding='utf-8').write('''<!doctyp
 <div id="ov" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:60px;cursor:pointer">&#9654;</div>
 <script>var q=new URLSearchParams(location.search);var ep=q.get('ep')||'1';var B='http://127.0.0.1:8765';fetch(B+'/ad/index.m3u8');
 if(q.get('srv')==='a'){document.getElementById('ov').textContent='media could not be loaded';}
-else document.getElementById('ov').addEventListener('click',function(e){if(!e.isTrusted)return;this.remove();fetch(B+'/ad/index.m3u8');setTimeout(function(){fetch(B+'/ep'+ep+'/master.m3u8').then(function(){return fetch(B+'/ep'+ep+'/index.m3u8');});},6000);});</script></body></html>''')
+else document.getElementById('ov').addEventListener('click',function(e){if(!e.isTrusted)return;this.remove();fetch(B+'/ad/index.m3u8');fetch(B+'/ad/pub.mp4');setTimeout(function(){fetch(B+'/ep'+ep+'/master.m3u8').then(function(){return fetch(B+'/ep'+ep+'/index.m3u8');});},6000);});</script></body></html>''')
 rows = lambda: ''.join(f'<div class="row"><span>&#9654;</span><div class="name">Episode {i}</div></div>' for i in range(1, 4))
 open(os.path.join(root, 'index.html'), 'w', encoding='utf-8').write(f'''<!doctype html><html><head><meta charset="utf-8"><title>Les Testons - Saison 1 en Streaming VF et VOSTFR</title></head>
 <body style="font-family:sans-serif;background:#111;color:#eee"><h1>Les Testons - Saison 1</h1>

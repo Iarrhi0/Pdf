@@ -23,6 +23,9 @@ public sealed class DownloadManager : IDisposable
     private readonly Func<string, Task<string>> _cookies;
     private readonly string _userAgent;
     private readonly object _gate = new();
+    /// <summary>Flux reconnus comme pubs (durée trop courte) : jamais repris, pour aucun épisode.</summary>
+    public static readonly ConcurrentDictionary<string, byte> AdUrls = new();
+    private const double MinEpisodeSeconds = 60;
     private readonly List<DownloadJob> _jobs = new();
     private readonly ConcurrentDictionary<int, Task> _active = new();
     private readonly HttpClient _http;
@@ -235,6 +238,7 @@ public sealed class DownloadManager : IDisposable
             if (_settings.SkipExisting)
             {
                 var existing = new[] { ".mp4", ".ts", ".mkv", ".webm" }.Select(e => targetNoExt + e).FirstOrDefault(File.Exists);
+                if (existing != null && await _tools.DurationAsync(existing, "", "", token) is >= 0 and < MinEpisodeSeconds) { try { File.Delete(existing); } catch { } existing = null; } // ancienne pub enregistrée par erreur
                 if (existing != null) { job.Target = existing; job.FinishedAt = DateTime.Now; Set(job, gen, JobState.Saved, "Déjà présent • ignoré"); return; }
             }
 
@@ -276,6 +280,14 @@ public sealed class DownloadManager : IDisposable
             {
                 try { File.Delete(final); } catch { }
                 throw new InvalidDataException($"Fichier trop petit ({len} o) : c'était une pub ou un faux flux. Lance la vraie vidéo puis réessaie.");
+            }
+
+            double secs = await _tools.DurationAsync(final, "", "", token);
+            if (secs >= 0 && secs < MinEpisodeSeconds)
+            {
+                if (job.MediaUrl.Length > 0) AdUrls.TryAdd(job.MediaUrl, 0);
+                try { File.Delete(final); } catch { }
+                throw new InvalidDataException($"Vidéo de {secs:0} s seulement : c'était une pub. Nouvelle recherche du vrai épisode…");
             }
 
             EnsureGen(job, gen);
@@ -338,6 +350,27 @@ public sealed class DownloadManager : IDisposable
     /// <summary>Parmi les flux HLS vus sur la page, garde le plus long (une pub dure quelques secondes).</summary>
     private async Task ChooseBestStreamAsync(DownloadJob job, DownloadContext ctx)
     {
+        job.Alternates.RemoveAll(a => AdUrls.ContainsKey(a));
+        if (job.MediaUrl.Length > 0 && AdUrls.ContainsKey(job.MediaUrl)) { job.MediaUrl = job.Alternates.FirstOrDefault() ?? ""; job.Kind = job.MediaUrl.Length == 0 ? MediaKind.Unknown : UrlTools.KindOf(job.MediaUrl); }
+        if (job.MediaUrl.Length == 0) throw new InvalidDataException("Seule la pub a été vue. Nouvelle recherche du vrai épisode…");
+        // vidéo directe (mp4…) : pubs pré-roll souvent en mp4 → vérifier la durée avant de télécharger
+        if (job.Kind == MediaKind.Direct && _tools.Ffmpeg != null)
+        {
+            var direct = new List<string> { job.MediaUrl };
+            direct.AddRange(job.Alternates.Where(a => UrlTools.KindOf(a) == MediaKind.Direct && !direct.Contains(a)));
+            string bestD = ""; double bestDurD = -1;
+            job.Phase = "Choix du bon flux…"; Notify(true);
+            foreach (var u in direct.Take(6))
+            {
+                double d = await _tools.DurationAsync(u, job.Referer, ctx.UserAgent, ctx.Token);
+                if (d >= 0 && d < MinEpisodeSeconds) { AdUrls.TryAdd(u, 0); continue; }
+                if (d > bestDurD) { bestDurD = d; bestD = u; }
+            }
+            if (bestD.Length == 0 && job.Alternates.All(a => UrlTools.KindOf(a) != MediaKind.Hls))
+                throw new InvalidDataException("Seule la pub a été vue. Nouvelle recherche du vrai épisode…");
+            if (bestD.Length > 0) { job.MediaUrl = bestD; return; }
+            job.MediaUrl = ""; job.Kind = MediaKind.Unknown;
+        }
         var hls = new List<string>();
         if (job.Kind == MediaKind.Hls && job.MediaUrl.Length > 0) hls.Add(job.MediaUrl);
         hls.AddRange(job.Alternates.Where(a => a.Contains(".m3u8", StringComparison.OrdinalIgnoreCase) && !hls.Contains(a)));
@@ -350,7 +383,7 @@ public sealed class DownloadManager : IDisposable
             if (d > bestDur) { bestDur = d; best = u; }
         }
         if (best.Length == 0) return;
-        if (bestDur < 45) throw new InvalidDataException($"Seul un flux de {bestDur:0} s a été vu (pub). Lance la vraie vidéo puis réessaie.");
+        if (bestDur < MinEpisodeSeconds) throw new InvalidDataException($"Seul un flux de {bestDur:0} s a été vu (pub). Lance la vraie vidéo puis réessaie.");
         job.MediaUrl = best; job.Kind = MediaKind.Hls;
     }
 
@@ -365,6 +398,7 @@ public sealed class DownloadManager : IDisposable
         Set(job, gen, JobState.Render, job.ClickRef.Length > 0 ? "Ouverture de l'épisode sur la page…" : "Recherche de la vidéo sur la page…");
         var found = await _resolver.ResolveAsync(job.Url, token, job.ClickRef);
         EnsureGen(job, gen);
+        found = found.Where(m => !AdUrls.ContainsKey(m.Url)).ToList();
         var pick = MediaSniffer.Pick(found, job.Quality);
         if (pick != null)
         {
