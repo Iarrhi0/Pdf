@@ -21,6 +21,10 @@ public sealed class DownloadJob
     public System.Collections.Generic.List<string> Alternates { get; set; } = new();
     /// <summary>Épisode sans lien : « groupe:index » du bouton à cliquer sur la page.</summary>
     public string ClickRef { get; set; } = "";
+    /// <summary>Source (onglet lecteur) à essayer au prochain passage ; -1 = automatique.</summary>
+    public int ServerTry { get; set; } = -1;
+    public int LastServer { get; set; }
+    public string ServerName { get; set; } = "";
     /// <summary>Qualité voulue (hauteur en pixels, 0 = meilleure).</summary>
     public int Quality { get; set; }
     public string QualityLabel { get; set; } = "";

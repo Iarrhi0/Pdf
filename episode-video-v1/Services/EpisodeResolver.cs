@@ -66,6 +66,8 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
     private readonly List<Slot> _slots = new();
     private readonly SemaphoreSlim _free;
     private readonly Queue<Slot> _available = new();
+    private readonly Queue<Slot> _searchAvail = new();
+    private readonly SemaphoreSlim _searchFree = new(2, 2);
     private static readonly System.Net.Http.HttpClient Probe = new() { Timeout = TimeSpan.FromSeconds(15) };
 
     /// <summary>Durée d'un flux HLS (en secondes) — une pub dure quelques secondes, un épisode plusieurs minutes.</summary>
@@ -111,10 +113,14 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             Location = new Point(-32000, -32000), Size = new Size(1280, 760), Text = "resolver"
         };
         _host.Show(); // hors écran mais « visible » : sinon le lecteur ne démarre pas
-        for (int i = 0; i < _count; i++)
-        {
+        for (int i = 0; i < _count; i++) { var slot = await CreateSlot(ads, true); _available.Enqueue(slot); }
+        for (int i = 0; i < 2; i++) { var slot = await CreateSlot(ads, false); _searchAvail.Enqueue(slot); }
+    }
+
+    private async Task<Slot> CreateSlot(AdBlocker? ads, bool autoPlay)
+    {
             var slot = new Slot { View = new WebView2 { Size = new Size(1280, 720), Location = new Point(0, 0) } };
-            _host.Controls.Add(slot.View);
+            _host!.Controls.Add(slot.View);
             await slot.View.EnsureCoreWebView2Async(_env);
             var core = slot.View.CoreWebView2;
             core.IsMuted = true;
@@ -131,11 +137,13 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 string h = u.Host.Replace("www.", "");
                 if (!h.EndsWith(sl.AllowedHost, StringComparison.OrdinalIgnoreCase) && !sl.AllowedHost.EndsWith(h, StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
             };
-            core.NavigationCompleted += async (_, _) => { try { await core.ExecuteScriptAsync(AutoPlayJs); } catch { } };
-            core.FrameCreated += (_, e) => Hook(slot, e.Frame);
+            if (autoPlay)
+            {
+                core.NavigationCompleted += async (_, _) => { try { await core.ExecuteScriptAsync(AutoPlayJs); } catch { } };
+                core.FrameCreated += (_, e) => Hook(slot, e.Frame);
+            }
             _slots.Add(slot);
-            _available.Enqueue(slot);
-        }
+            return slot;
     }
 
     private static void Hook(Slot slot, CoreWebView2Frame frame)
@@ -147,7 +155,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
     }
 
     /// <summary>Ouvre la page et renvoie les flux vidéo trouvés (vide si rien en ~35 s).</summary>
-    public async Task<List<MediaInfo>> ResolveAsync(string url, CancellationToken token, string clickRef = "")
+    public async Task<List<MediaInfo>> ResolveAsync(string url, CancellationToken token, string clickRef = "", int startServer = 0, Action<int, string>? onServer = null)
     {
         await _free.WaitAsync(token);
         Slot? slot = null;
@@ -184,8 +192,29 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             }
             var start = DateTime.Now;
             DateTime? firstFound = null;
-            int round = 0, server = 0, serverRounds = 0, serverCount = -1;
+            int round = 0, server = 0, serverRounds = 0, serverCount = -1, tried = 1;
+            string serverName = "";
             var durations = new Dictionary<string, double>();
+            async Task<int> CountServers()
+            {
+                string c = await Ui(async () => { try { return await s.View.CoreWebView2.ExecuteScriptAsync(ServerTabsJs + "(-1)"); } catch { return ""; } });
+                try { using var d = JsonDocument.Parse(JsonSerializer.Deserialize<string>(c) ?? "{}"); return d.RootElement.TryGetProperty("count", out var cc) ? cc.GetInt32() : 0; } catch { return 0; }
+            }
+            async Task ClickServer(int idx)
+            {
+                string r = await Ui(async () =>
+                {
+                    try { string rect = await s.View.CoreWebView2.ExecuteScriptAsync(ServerTabsJs + $"({idx})"); await TrustedClick(s.View.CoreWebView2, rect); return rect; } catch { return ""; }
+                });
+                try { using var d = JsonDocument.Parse(JsonSerializer.Deserialize<string>(r) ?? "{}"); serverName = d.RootElement.TryGetProperty("name", out var nm) ? nm.GetString() ?? "" : ""; } catch { }
+            }
+            // réparation : on commence directement par une autre source (celle qui a marché, ou la suivante)
+            if (startServer > 0)
+            {
+                await Task.Delay(2500, token);
+                serverCount = await CountServers();
+                if (serverCount > 1) { server = startServer % serverCount; s.Sniffer.Reset(url); await ClickServer(server); }
+            }
             while ((DateTime.Now - start).TotalSeconds < 120)
             {
                 round++;
@@ -206,24 +235,15 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 // rien de valable après ~24 s (pub vidéo comprise) : on essaie le serveur suivant (Vidzy en panne → Uqload…)
                 if (!good && serverRounds >= 12)
                 {
-                    if (serverCount < 0)
-                    {
-                        string c = await Ui(async () => { try { return await s.View.CoreWebView2.ExecuteScriptAsync(ServerTabsJs + "(-1)"); } catch { return ""; } });
-                        try { using var d = JsonDocument.Parse(JsonSerializer.Deserialize<string>(c) ?? "{}"); serverCount = d.RootElement.TryGetProperty("count", out var cc) ? cc.GetInt32() : 0; } catch { serverCount = 0; }
-                    }
-                    if (server + 1 >= serverCount)
+                    if (serverCount < 0) serverCount = await CountServers();
+                    if (tried >= serverCount)
                     {
                         if ((DateTime.Now - start).TotalSeconds > 70) break; // plus de serveur à essayer
                         serverRounds = 0;
                         continue;
                     }
-                    server++;
-                    int idx = server;
-                    await Ui(async () =>
-                    {
-                        try { await TrustedClick(s.View.CoreWebView2, await s.View.CoreWebView2.ExecuteScriptAsync(ServerTabsJs + $"({idx})")); } catch { }
-                        return 0;
-                    });
+                    server = (server + 1) % serverCount; tried++;
+                    await ClickServer(server);
                     serverRounds = 0;
                     continue;
                 }
@@ -237,6 +257,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                     return 0;
                 });
             }
+            try { onServer?.Invoke(server, serverName); } catch { }
             return s.Sniffer.Snapshot();
         }
         finally
@@ -248,6 +269,88 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 catch { }
             }
             _free.Release();
+        }
+    }
+
+    // ───────────────────────── Moteur de recherche multi-sites ─────────────────────────
+
+    private const string SearchSubmitJs = @"(function(q){var sel='input[type=search],input[name=q],input[name=s],input[name=story],input[name=search],input[name=keyword],input[name=keywords],input[name=query],input[name=k],input[name=search_query],input[placeholder*=""echerch""],input[placeholder*=""earch""],input[placeholder*=""itre""],input[id*=""search""],input[class*=""search""]';
+var els=[].slice.call(document.querySelectorAll(sel)).filter(function(e){return e.type!=='hidden'&&e.type!=='submit'&&e.type!=='checkbox';});
+if(!els.length)return /dle_|DLEPlayer|do=search/.test(document.documentElement.innerHTML)?'dle':'none';var e=els[0];
+try{var st=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;st.call(e,q);}catch(x){e.value=q;}
+e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));
+var f=e.form;if(f){try{if(f.requestSubmit)f.requestSubmit();else f.submit();return 'form';}catch(x){try{f.submit();return 'form';}catch(y){}}}
+['keydown','keypress','keyup'].forEach(function(t){e.dispatchEvent(new KeyboardEvent(t,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));});return 'enter';})";
+
+    private const string SearchExtractJs = @"(function(q){function n(s){return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
+var w=n(q).split(/[\s\-:']+/).filter(function(x){return x.length>=2;});var host=location.hostname.replace('www.','');var out=[],seen={};
+document.querySelectorAll('a[href]').forEach(function(a){var h=a.href.split('#')[0];if(!/^https?:/.test(h)||seen[h])return;var hh='';try{hh=new URL(h).hostname.replace('www.','');}catch(e){return;}
+if(hh!==host&&!hh.endsWith('.'+host)&&!host.endsWith('.'+hh))return;if(/[?&](s|q|story|do|search|keyword)=|\/(search|recherche|tag|tags|genre|genres|category|categorie|page|login|register)\b/i.test(h))return;
+var img=a.querySelector('img');var t=(a.getAttribute('title')||(img&&img.getAttribute('alt'))||a.innerText||'').trim().replace(/\s+/g,' ');
+if(!t||t.length<2){var c=a.closest('article,li,.item,.movie,.film,[class*=card],[class*=item]');if(c){var hd=c.querySelector('h1,h2,h3,h4,[class*=title]');if(hd)t=(hd.innerText||'').trim();}}
+if(!t||t.length<2||t.length>160)return;var p='';try{p=decodeURIComponent(h);}catch(e){p=h;}var nt=n(t+' '+p.replace(/[-_\/.]/g,' '));var sc=0;w.forEach(function(x){if(nt.indexOf(x)>=0)sc++;});
+if(w.length&&sc<Math.max(1,Math.ceil(w.length*0.6)))return;if(!img){var c2=a.closest('article,li,[class*=card],[class*=item]');if(c2)img=c2.querySelector('img');}
+seen[h]=1;var src=img?(img.getAttribute('data-src')||img.getAttribute('data-lazy-src')||img.currentSrc||img.src||''):'';out.push({t:t.slice(0,120),u:h,i:src,s:sc*2+(img?1:0)});});
+out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));})";
+
+    /// <summary>Cherche « query » sur un site (via son propre champ de recherche) et renvoie les fiches trouvées.</summary>
+    public async Task<List<SearchHit>> SearchAsync(string siteUrl, string siteName, string query, CancellationToken token)
+    {
+        var hits = new List<SearchHit>();
+        if (!Uri.TryCreate(siteUrl, UriKind.Absolute, out var site)) return hits;
+        await _searchFree.WaitAsync(token);
+        Slot? slot = null;
+        try
+        {
+            slot = await Ui(() => Task.FromResult(_searchAvail.Dequeue()));
+            var s = slot;
+            string qJs = JsonSerializer.Serialize(query);
+            async Task<string> Js(string code) => await Ui(async () => { try { return await s.View.CoreWebView2.ExecuteScriptAsync(code); } catch { return ""; } });
+            async Task Go(string u) { await Ui(() => { s.View.CoreWebView2.Navigate(u); return Task.FromResult(0); }); }
+            s.AllowedHost = site.Host.Replace("www.", "");
+            string origin = site.GetLeftPart(UriPartial.Authority);
+            await Go(origin + "/");
+            await Task.Delay(3500, token);
+            string mode = (await Js(SearchSubmitJs + $"({qJs})")).Trim('"');
+            if (mode is "none" or "dle" or "")
+            {
+                string q = Uri.EscapeDataString(query);
+                await Go(mode == "dle" ? $"{origin}/index.php?do=search&subaction=search&story={q}" : $"{origin}/?s={q}");
+            }
+            // attend les résultats (recherche instantanée ou nouvelle page)
+            string last = "";
+            for (int t = 0; t < 8; t++)
+            {
+                await Task.Delay(1200, token);
+                string json = await Js(SearchExtractJs + $"({qJs})");
+                if (json.Length > 6 && json == last) break;
+                last = json;
+            }
+            if (last.Length < 6 && mode is "form" or "enter")
+            {   // le champ n'a rien donné : essai par adresse de recherche classique
+                string q = Uri.EscapeDataString(query);
+                await Go($"{origin}/?s={q}");
+                await Task.Delay(4000, token);
+                last = await Js(SearchExtractJs + $"({qJs})");
+            }
+            try
+            {
+                string raw = JsonSerializer.Deserialize<string>(last) ?? "[]";
+                using var doc = JsonDocument.Parse(raw);
+                foreach (var e in doc.RootElement.EnumerateArray())
+                    hits.Add(new SearchHit { Title = e.GetProperty("t").GetString() ?? "", Url = e.GetProperty("u").GetString() ?? "", Image = e.GetProperty("i").GetString() ?? "", Site = siteName, Score = e.GetProperty("s").GetInt32() });
+            }
+            catch { }
+            return hits;
+        }
+        finally
+        {
+            if (slot != null)
+            {
+                var s = slot;
+                try { await Ui(() => { s.AllowedHost = ""; s.View.CoreWebView2.Navigate("about:blank"); _searchAvail.Enqueue(s); return Task.FromResult(0); }); } catch { }
+            }
+            _searchFree.Release();
         }
     }
 

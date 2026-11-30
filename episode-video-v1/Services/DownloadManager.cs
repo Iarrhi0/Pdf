@@ -26,6 +26,18 @@ public sealed class DownloadManager : IDisposable
     /// <summary>Flux reconnus comme pubs (durée trop courte) : jamais repris, pour aucun épisode.</summary>
     public static readonly ConcurrentDictionary<string, byte> AdUrls = new();
     private const double MinEpisodeSeconds = 60;
+    /// <summary>Par site : la source (Vidzy/Uqload/Netu…) qui a marché en dernier → essayée en premier pour les épisodes suivants.</summary>
+    private static readonly ConcurrentDictionary<string, int> GoodServer = LoadGoodServers();
+    private static string GoodServerFile => Path.Combine(AppPaths.Data, "sources-ok.json");
+    private static ConcurrentDictionary<string, int> LoadGoodServers()
+    {
+        try { if (File.Exists(GoodServerFile)) return new(JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(GoodServerFile)) ?? new()); } catch { }
+        return new();
+    }
+    private static void SaveGoodServers() { try { File.WriteAllText(GoodServerFile, JsonSerializer.Serialize(GoodServer)); } catch { } }
+    private static string HostOf(string url) { try { return new Uri(url).Host.Replace("www.", ""); } catch { return ""; } }
+    /// <summary>Échec sur cette source : le prochain essai part de la source suivante.</summary>
+    private static void NextSource(DownloadJob job) { if (job.ClickRef.Length > 0 || job.Url.Length > 0) job.ServerTry = job.LastServer + 1; }
     private readonly List<DownloadJob> _jobs = new();
     private readonly ConcurrentDictionary<int, Task> _active = new();
     private readonly HttpClient _http;
@@ -266,7 +278,8 @@ public sealed class DownloadManager : IDisposable
             catch (Exception ex) when (ex is HttpRequestException or InvalidDataException && !token.IsCancellationRequested && job.Kind != MediaKind.YtDlp)
             {
                 // lien expiré ou capture incomplète : nouvelle recherche du flux puis 2e essai (yt-dlp en dernier recours)
-                Set(job, gen, JobState.Render, "Lien expiré • nouvelle recherche…");
+                NextSource(job);
+                Set(job, gen, JobState.Render, "Source en échec • essai d'une autre source…");
                 job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.ReceivedBytes = 0; job.TotalBytes = 0;
                 TryDelete(work); Directory.CreateDirectory(work);
                 await ResolveAsync(job, gen, token);
@@ -291,6 +304,8 @@ public sealed class DownloadManager : IDisposable
             }
 
             EnsureGen(job, gen);
+            if (job.ClickRef.Length > 0 || job.ServerName.Length > 0) { GoodServer[HostOf(job.Url)] = job.LastServer; SaveGoodServers(); }
+            job.ServerTry = -1;
             job.Target = final;
             TryDelete(work);
             job.SpeedBps = 0; job.Connections = 0; job.FinishedAt = DateTime.Now; job.Error = "";
@@ -308,7 +323,8 @@ public sealed class DownloadManager : IDisposable
             if (job.Generation != gen || job.State == JobState.Removed) return;
             job.SpeedBps = 0;
             bool fatal = ex is ProtectedMediaException or NeedToolException;
-            if (ex is InvalidDataException) { job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.Alternates.Clear(); } // prochain essai : nouvelle recherche du flux
+            if (ex is InvalidDataException or HttpRequestException or IOException or NeedToolException) { job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.Alternates.Clear(); NextSource(job); } // prochain essai : autre source
+            if (ex is NeedToolException && job.ServerTry > 0) fatal = false;
             if (!fatal && job.AutoRetries < _settings.AutoRetry && !_life.IsCancellationRequested)
             {
                 job.AutoRetries++;
@@ -396,7 +412,9 @@ public sealed class DownloadManager : IDisposable
         if (path.EndsWith(".mpd")) { job.MediaUrl = job.Url; job.Kind = MediaKind.Dash; return; }
 
         Set(job, gen, JobState.Render, job.ClickRef.Length > 0 ? "Ouverture de l'épisode sur la page…" : "Recherche de la vidéo sur la page…");
-        var found = await _resolver.ResolveAsync(job.Url, token, job.ClickRef);
+        int startServer = job.ServerTry >= 0 ? job.ServerTry : GoodServer.GetValueOrDefault(HostOf(job.Url), 0);
+        if (startServer > 0) Set(job, gen, JobState.Render, $"Essai d'une autre source (n° {startServer + 1})…");
+        var found = await _resolver.ResolveAsync(job.Url, token, job.ClickRef, startServer, (idx, name) => { job.LastServer = idx; job.ServerName = name; });
         EnsureGen(job, gen);
         found = found.Where(m => !AdUrls.ContainsKey(m.Url)).ToList();
         var pick = MediaSniffer.Pick(found, job.Quality);
@@ -404,7 +422,7 @@ public sealed class DownloadManager : IDisposable
         {
             job.MediaUrl = pick.Url; job.Kind = pick.Kind; job.Referer = pick.Referer;
             job.Alternates = found.Where(m => m.Url != pick.Url).Select(m => m.Url).ToList();
-            Set(job, gen, JobState.Engine5, $"Vidéo trouvée • {pick.Label}");
+            Set(job, gen, JobState.Engine5, $"Vidéo trouvée • {pick.Label}{(job.ServerName.Length > 0 ? " • source " + job.ServerName : "")}");
             return;
         }
         if (_tools.YtDlp != null) { job.MediaUrl = ""; job.Kind = MediaKind.YtDlp; Set(job, gen, JobState.Engine5, "Passage par yt-dlp…"); return; }
@@ -466,7 +484,7 @@ public sealed class DownloadManager : IDisposable
             lock (_gate)
                 list = _jobs.Where(j => j.State != JobState.Removed).Select(j => (object)new
                 {
-                    j.Id, j.Series, j.Title, j.Number, j.Url, j.MediaUrl, Kind = j.Kind.ToString(), j.Referer, j.Quality, j.QualityLabel, j.ClickRef, j.Alternates,
+                    j.Id, j.Series, j.Title, j.Number, j.Url, j.MediaUrl, Kind = j.Kind.ToString(), j.Referer, j.Quality, j.QualityLabel, j.ClickRef, j.ServerTry, j.LastServer, j.Alternates,
                     State = j.State.ToString(), j.Error, j.ReceivedBytes, j.TotalBytes, j.Target, j.Order, j.AddedAt
                 }).ToList();
             Directory.CreateDirectory(AppPaths.Data);
@@ -487,13 +505,13 @@ public sealed class DownloadManager : IDisposable
             foreach (var e in root.GetProperty("jobs").EnumerateArray())
             {
                 string S(string k, string d = "") => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? d : d;
-                long L(string k) => e.TryGetProperty(k, out var v) && v.TryGetInt64(out long x) ? x : 0;
+                long L(string k, long def = 0) => e.TryGetProperty(k, out var v) && v.TryGetInt64(out long x) ? x : def;
                 Enum.TryParse(S("State", "Queued"), out JobState st);
                 if (st.IsRunning()) st = JobState.Queued;
                 Enum.TryParse(S("Kind", "Unknown"), out MediaKind kind);
                 var j = new DownloadJob
                 {
-                    Id = (int)L("Id"), Series = S("Series", "Vidéos"), Title = S("Title", "Vidéo"), Url = S("Url"), MediaUrl = S("MediaUrl"), Kind = kind, Referer = S("Referer"), ClickRef = S("ClickRef"),
+                    Id = (int)L("Id"), Series = S("Series", "Vidéos"), Title = S("Title", "Vidéo"), Url = S("Url"), MediaUrl = S("MediaUrl"), Kind = kind, Referer = S("Referer"), ClickRef = S("ClickRef"), ServerTry = (int)L("ServerTry", -1), LastServer = (int)L("LastServer"),
                     Alternates = e.TryGetProperty("Alternates", out var al) && al.ValueKind == JsonValueKind.Array ? al.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList() : new(),
                     Quality = (int)L("Quality"), QualityLabel = S("QualityLabel"), State = st, Phase = st.Label(), Error = S("Error"),
                     ReceivedBytes = L("ReceivedBytes"), TotalBytes = L("TotalBytes"), Target = S("Target"),

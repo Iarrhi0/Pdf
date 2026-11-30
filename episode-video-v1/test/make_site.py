@@ -38,7 +38,7 @@ if(q.get('srv')==='a'){document.getElementById('ov').textContent='media could no
 else document.getElementById('ov').addEventListener('click',function(e){if(!e.isTrusted)return;this.remove();fetch(B+'/ad/index.m3u8');fetch(B+'/ad/pub.mp4');setTimeout(function(){fetch(B+'/ep'+ep+'/master.m3u8').then(function(){return fetch(B+'/ep'+ep+'/index.m3u8');});},6000);});</script></body></html>''')
 rows = lambda: ''.join(f'<div class="row"><span>&#9654;</span><div class="name">Episode {i}</div></div>' for i in range(1, 4))
 open(os.path.join(root, 'index.html'), 'w', encoding='utf-8').write(f'''<!doctype html><html><head><meta charset="utf-8"><title>Les Testons - Saison 1 en Streaming VF et VOSTFR</title></head>
-<body style="font-family:sans-serif;background:#111;color:#eee"><h1>Les Testons - Saison 1</h1>
+<body style="font-family:sans-serif;background:#111;color:#eee"><form action="/recherche.html" method="get"><input type="search" name="story" placeholder="Rechercher un film, une série..."></form><h1>Les Testons - Saison 1</h1>
 <div><a href="javascript:void(0)" class="fsctab" data-player="a">ServeurA</a> <a href="javascript:void(0)" class="fsctab" data-player="b">ServeurB</a></div>
 <div id="pl" style="width:640px;height:360px;background:#000"></div>
 <div style="display:flex;gap:20px"><div><div>VF</div><div class="list">{rows()}</div></div><div><div>VOSTFR</div><div class="list">{rows()}</div></div></div>
@@ -48,3 +48,9 @@ fetch('/ad/index.m3u8');var popped=false;document.addEventListener('click',funct
 document.querySelectorAll('.row').forEach(function(r){{r.addEventListener('click',function(e){{if(!e.isTrusted)return;var n=r.querySelector('.name').textContent.replace(/\\D/g,'');
 cur=n;load();}});}});</script></body></html>''')
 print('ok')
+
+open(os.path.join(root, 'recherche.html'), 'w', encoding='utf-8').write('''<!doctype html><html><head><meta charset="utf-8"><title>Recherche</title></head><body>
+<nav><a href="/index.html">Accueil</a> <a href="/genre/action/">Action</a></nav>
+<div class="short"><a href="/index.html"><img src="/ad/s0.png" alt="Les Testons - Saison 1"></a><div class="title"><a href="/index.html">Les Testons - Saison 1</a></div></div>
+<div class="short"><a href="/testons-saison-2.html"><img src="/ad/s0.png" alt="Les Testons - Saison 2"></a></div>
+<div class="short"><a href="/autre-serie.html"><img src="/ad/s0.png" alt="Une autre serie"></a></div></body></html>''')

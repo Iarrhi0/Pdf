@@ -28,3 +28,12 @@ public sealed class EpisodeItem
     public string ClickRef { get; set; } = "";
     public string Group { get; set; } = "";
 }
+
+public sealed class SearchHit
+{
+    public string Title { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Image { get; set; } = "";
+    public string Site { get; set; } = "";
+    public int Score { get; set; }
+}

@@ -11,6 +11,8 @@ public sealed class CatalogSite
     public string Url { get; set; } = "";
     public string Type { get; set; } = "Anime";
     public string Note { get; set; } = "";
+    /// <summary>Inclus dans le moteur de recherche multi-sites.</summary>
+    public bool Search { get; set; } = true;
 }
 
 /// <summary>Catalogue de sites (page d'accueil). Modifiable : ajoute tes propres sites.</summary>

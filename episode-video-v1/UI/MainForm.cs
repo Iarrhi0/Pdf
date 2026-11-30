@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using EpisodeSearchVideo.Models;
@@ -115,12 +116,15 @@ public sealed class MainForm : ThemedForm
         all.Click += async (_, _) => await AnalyzeAsync(true);
         var add = new ModernButton("Ajouter liens", Glyph.Add, Theme.Surface3, 38);
         add.Click += (_, _) => AddLinks();
+        var find = new ModernButton("Rechercher", Glyph.Search, Theme.Surface3, 38);
+        find.Click += (_, _) => OpenSearch("");
+        _tips.SetToolTip(find, "Chercher un anime / une série sur tous tes sites (Ctrl+F) — ou tape un titre dans la barre d'adresse");
         var cat = new ModernButton("Catalogue", Glyph.Globe, Theme.Surface3, 38);
         cat.Click += (_, _) => OpenCatalog();
         var folder = new ModernButton("", Glyph.Folder, Theme.Surface3, 38);
         folder.Click += (_, _) => Explorer(_settings.DownloadFolder);
         _tips.SetToolTip(folder, "Dossier des vidéos (Ctrl+O)");
-        actions.Controls.AddRange(new Control[] { _dlBtn, more, _quality, series, all, add, cat, folder });
+        actions.Controls.AddRange(new Control[] { _dlBtn, more, _quality, series, all, find, add, cat, folder });
 
         // bandeau d'information (série détectée, lien copié…)
         _infoText.TextAlign = ContentAlignment.MiddleLeft;
@@ -278,6 +282,17 @@ public sealed class MainForm : ThemedForm
             else if (string.IsNullOrWhiteSpace(_settings.HomeUrl)) Home(); else Navigate(_settings.HomeUrl);
             _header.SetStatus($"Prêt • {_settings.Connections} connexions par vidéo • {AppSettings.QualityText(_settings.DefaultQuality)}", Theme.Green);
             StartupLogger.Log("INIT", "Prêt");
+            string? testSearch = Environment.GetEnvironmentVariable("ESV_SEARCH");
+            if (!string.IsNullOrEmpty(testSearch) && !string.IsNullOrEmpty(testUrl))
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var hits = await _resolver!.SearchAsync(testUrl, "Test", testSearch, CancellationToken.None);
+                        StartupLogger.Log("SEARCH", $"{hits.Count} résultat(s) : " + string.Join(" | ", hits.Select(h => h.Title + " -> " + h.Url)));
+                    }
+                    catch (Exception ex) { StartupLogger.Log("SEARCH", "échec : " + ex.Message); }
+                });
             string? open = Environment.GetEnvironmentVariable("ESV_OPEN");
             if (open == "settings") BeginInvoke(new Action(OpenSettings));
             else if (open == "catalog") BeginInvoke(new Action(OpenCatalog));
@@ -314,7 +329,11 @@ public sealed class MainForm : ThemedForm
         if (_browser.CoreWebView2 == null) return;
         string t = (raw ?? "").Trim();
         if (t.Length == 0) return;
-        if (!t.Contains("://")) t = t.Contains('.') && !t.Contains(' ') ? "https://" + t : "https://duckduckgo.com/?q=" + WebUtility.UrlEncode(t + " streaming épisode");
+        if (!t.Contains("://"))
+        {
+            if (!t.Contains('.') || t.Contains(' ')) { OpenSearch(t); return; } // un titre : moteur de recherche multi-sites
+            t = "https://" + t;
+        }
         if (Uri.TryCreate(t, UriKind.Absolute, out var u)) _browser.CoreWebView2.Navigate(u.AbsoluteUri);
     }
 
@@ -336,6 +355,13 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
 <div class='t'><b>3. Qualité</b>Choisis 360p, 480p, 720p ou 1080p avant d'ajouter.</div></div>
 <h2>Catalogue</h2><div class='g'>CARDS</div></div></html>";
         _browser.CoreWebView2.NavigateToString(html.Replace("CARDS", cards));
+    }
+
+    private void OpenSearch(string query)
+    {
+        if (_resolver == null) return;
+        using var f = new SearchForm(_resolver, query);
+        if (f.ShowDialog(this) == DialogResult.OK && f.OpenUrl != null) Navigate(f.OpenUrl);
     }
 
     private void OpenCatalog()
@@ -664,6 +690,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         switch (keyData)
         {
             case Keys.Control | Keys.L: _url.Focus(); _url.SelectAll(); return true;
+            case Keys.Control | Keys.F: OpenSearch(""); return true;
             case Keys.F5: _browser.Reload(); return true;
             case Keys.Control | Keys.D: DownloadCurrent(null); return true;
             case Keys.Control | Keys.E: _ = AnalyzeAsync(false); return true;
