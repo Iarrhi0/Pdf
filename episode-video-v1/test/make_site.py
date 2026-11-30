@@ -30,13 +30,18 @@ for ep in range(1, 4):
 # lecteur (autre origine) : ne démarre que sur un clic réel (isTrusted)
 open(os.path.join(root, 'player.html'), 'w', encoding='utf-8').write('''<!doctype html><html><body style="margin:0;background:#000;color:#fff;height:100vh">
 <div id="ov" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:60px;cursor:pointer">&#9654;</div>
-<script>var ep=new URLSearchParams(location.search).get('ep')||'1';var B='http://127.0.0.1:8765';fetch(B+'/ad/index.m3u8');
-document.getElementById('ov').addEventListener('click',function(e){if(!e.isTrusted)return;this.remove();fetch(B+'/ep'+ep+'/master.m3u8').then(function(){return fetch(B+'/ep'+ep+'/index.m3u8');});});</script></body></html>''')
+<script>var q=new URLSearchParams(location.search);var ep=q.get('ep')||'1';var B='http://127.0.0.1:8765';fetch(B+'/ad/index.m3u8');
+if(q.get('srv')==='a'){document.getElementById('ov').textContent='media could not be loaded';}
+else document.getElementById('ov').addEventListener('click',function(e){if(!e.isTrusted)return;this.remove();fetch(B+'/ad/index.m3u8');setTimeout(function(){fetch(B+'/ep'+ep+'/master.m3u8').then(function(){return fetch(B+'/ep'+ep+'/index.m3u8');});},6000);});</script></body></html>''')
 rows = lambda: ''.join(f'<div class="row"><span>&#9654;</span><div class="name">Episode {i}</div></div>' for i in range(1, 4))
 open(os.path.join(root, 'index.html'), 'w', encoding='utf-8').write(f'''<!doctype html><html><head><meta charset="utf-8"><title>Les Testons - Saison 1 en Streaming VF et VOSTFR</title></head>
-<body style="font-family:sans-serif;background:#111;color:#eee"><h1>Les Testons - Saison 1</h1><div id="pl" style="width:640px;height:360px;background:#000"></div>
+<body style="font-family:sans-serif;background:#111;color:#eee"><h1>Les Testons - Saison 1</h1>
+<div><a href="javascript:void(0)" class="fsctab" data-player="a">ServeurA</a> <a href="javascript:void(0)" class="fsctab" data-player="b">ServeurB</a></div>
+<div id="pl" style="width:640px;height:360px;background:#000"></div>
 <div style="display:flex;gap:20px"><div><div>VF</div><div class="list">{rows()}</div></div><div><div>VOSTFR</div><div class="list">{rows()}</div></div></div>
-<script>fetch('/ad/index.m3u8');var popped=false;document.addEventListener('click',function(){{if(!popped){{popped=true;window.open('http://pub-popup.test/');}}}},true);
+<script>var cur=null,srv='a';function load(){if(!cur)return;document.getElementById('pl').innerHTML='<iframe src="http://127.0.0.1:8766/player.html?srv='+srv+'&ep='+cur+'" width=640 height=360></iframe>';}
+document.querySelectorAll('.fsctab').forEach(function(t){t.addEventListener('click',function(e){if(!e.isTrusted)return;srv=t.dataset.player;load();});});
+fetch('/ad/index.m3u8');var popped=false;document.addEventListener('click',function(){{if(!popped){{popped=true;window.open('http://pub-popup.test/');}}}},true);
 document.querySelectorAll('.row').forEach(function(r){{r.addEventListener('click',function(e){{if(!e.isTrusted)return;var n=r.querySelector('.name').textContent.replace(/\\D/g,'');
-document.getElementById('pl').innerHTML='<iframe src="http://127.0.0.1:8766/player.html?ep='+n+'" width=640 height=360></iframe>';}});}});</script></body></html>''')
+cur=n;load();}});}});</script></body></html>''')
 print('ok')

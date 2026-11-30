@@ -34,6 +34,12 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
         public string AllowedHost = "";
     }
 
+    // Onglets « serveur / lecteur » au-dessus de la vidéo (ex. Vidzy, Uqload, Netu) : renvoie la position du n-ième
+    private const string ServerTabsJs = @"(function(n){var sel='[data-player],[data-server],[data-embed],[data-lecteur],[data-link],[class*=""server""],[class*=""lecteur""],[class*=""fsctab""],[class*=""player-option""],[class*=""source-btn""]';
+var list=[];document.querySelectorAll(sel).forEach(function(e){var t=(e.innerText||'').trim();if(!t||t.length>24||e.tagName==='IFRAME'||e.tagName==='IMG')return;var r=e.getBoundingClientRect();if(r.width<10||r.height<8)return;
+if(list.some(function(o){return o.contains(e)||e.contains(o);}))return;list.push(e);});
+if(n<0)return JSON.stringify({count:list.length});if(!list[n])return '';var e=list[n];e.scrollIntoView({block:'center'});var r=e.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2,name:(e.innerText||'').trim()});})";
+
     private const string PlayerRectJs = @"(function(){var best=null,a=0;document.querySelectorAll('iframe,video').forEach(function(e){var r=e.getBoundingClientRect();var s=r.width*r.height;if(s>a&&r.width>200&&r.height>120){a=s;best=e;}});
 if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2});})()";
 
@@ -178,11 +184,12 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             }
             var start = DateTime.Now;
             DateTime? firstFound = null;
-            int round = 0;
+            int round = 0, server = 0, serverRounds = 0, serverCount = -1;
             var durations = new Dictionary<string, double>();
-            while ((DateTime.Now - start).TotalSeconds < 50)
+            while ((DateTime.Now - start).TotalSeconds < 120)
             {
                 round++;
+                serverRounds++;
                 await Task.Delay(2000, token);
                 var found = s.Sniffer.Snapshot();
                 // une vidéo n'est « trouvée » que si elle est assez longue : une pub de quelques secondes ne compte pas
@@ -195,7 +202,31 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                     if ((DateTime.Now - firstFound.Value).TotalSeconds >= 3) break; // laisse le temps aux autres qualités
                 }
                 // relance le lecteur dans la page et dans chaque iframe ; vrai clic sur le lecteur tant que rien de valable
-                bool clickPlayer = !good && (round == 1 || round % 3 == 0);
+                bool clickPlayer = !good && (serverRounds == 1 || serverRounds % 3 == 0);
+                // rien de valable après ~24 s (pub vidéo comprise) : on essaie le serveur suivant (Vidzy en panne → Uqload…)
+                if (!good && serverRounds >= 12)
+                {
+                    if (serverCount < 0)
+                    {
+                        string c = await Ui(async () => { try { return await s.View.CoreWebView2.ExecuteScriptAsync(ServerTabsJs + "(-1)"); } catch { return ""; } });
+                        try { using var d = JsonDocument.Parse(JsonSerializer.Deserialize<string>(c) ?? "{}"); serverCount = d.RootElement.TryGetProperty("count", out var cc) ? cc.GetInt32() : 0; } catch { serverCount = 0; }
+                    }
+                    if (server + 1 >= serverCount)
+                    {
+                        if ((DateTime.Now - start).TotalSeconds > 70) break; // plus de serveur à essayer
+                        serverRounds = 0;
+                        continue;
+                    }
+                    server++;
+                    int idx = server;
+                    await Ui(async () =>
+                    {
+                        try { await TrustedClick(s.View.CoreWebView2, await s.View.CoreWebView2.ExecuteScriptAsync(ServerTabsJs + $"({idx})")); } catch { }
+                        return 0;
+                    });
+                    serverRounds = 0;
+                    continue;
+                }
                 await Ui(async () =>
                 {
                     try { await s.View.CoreWebView2.ExecuteScriptAsync(AutoPlayJs); } catch { }
