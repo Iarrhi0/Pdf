@@ -68,6 +68,14 @@ public sealed class DownloadManager : IDisposable
         _http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
         RestoreQueue();
         _restored = true;
+        // anciens dossiers de morceaux (partagés entre épisodes avant la v1.1) : supprimés, chaque épisode repart proprement
+        try
+        {
+            var keep = new HashSet<string>(_jobs.Select(WorkDir), StringComparer.OrdinalIgnoreCase);
+            if (Directory.Exists(AppPaths.Parts))
+                foreach (var d in Directory.GetDirectories(AppPaths.Parts)) if (!keep.Contains(d)) TryDelete(d);
+        }
+        catch { }
         ApplySettings();
         _scheduler = Task.Run(SchedulerAsync);
     }
@@ -447,7 +455,8 @@ public sealed class DownloadManager : IDisposable
 
     // ───────── utilitaires ─────────
 
-    private static string WorkDir(DownloadJob j) => Path.Combine(AppPaths.Parts, Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(j.Url + "|" + j.Quality)), 0, 8));
+    // un dossier par épisode : les épisodes d'une même page (boutons) ne doivent jamais partager leurs morceaux
+    private static string WorkDir(DownloadJob j) => Path.Combine(AppPaths.Parts, Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(j.Url + "|" + j.ClickRef + "|" + j.Quality + "|" + j.Id)), 0, 8));
     private static void TryDelete(string dir) { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { } }
 
     private void Requeue(DownloadJob j, bool reset)
