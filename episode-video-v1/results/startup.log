@@ -1,40 +1,33 @@
 ﻿
-===== START 2026-11-30 14:07:37 =====
-[14:07:37.223] BOOT: BaseDir=C:\Users\runneradmin\AppData\Local\Programs\Episode Search Video\
-[14:07:37.231] BOOT: OS=Microsoft Windows NT 10.0.26100.0; 64bit=True/True; .NET=8.0.34
-[14:07:46.920] INIT: Prêt
-[14:07:52.916] SEARCH: 2 résultat(s) : Les Testons - Saison 1 -> http://127.0.0.1:8765/index.html | Les Testons - Saison 2 -> http://127.0.0.1:8765/testons-saison-2.html
-[14:07:53.356] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
-[14:07:53.357] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
-[14:07:53.357] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
-[14:07:57.872] SEARCH-YT: 8 résultat(s) : Les Simpson épisode #1 -> https://www.youtube.com/watch?v=eaP6QK3qJ9I&pp=ygULbGVzIHNpbXBzb24%3D | Les Simpson épisode #1 -> https://www.youtube.com/@gp_palemer8806 | les simpson TV -> https://www.youtube.com/@lessimpsonTVv | Les Meilleurs Moments des Simpson ! 🤣🔥 Compilation Inédite ! Partie 5 -> https://www.youtube.com/watch?v=bWOuoXu9glQ&pp=ygULbGVzIHNpbXBzb27SBwkJEAgBhyohjO8%3D | Les Simpson FRANCE -> https://www.youtube.com/@lessimpsonFRANCE
-[14:08:10.035] SEARCH-Google Vidéos: 0 résultat(s) : 
-[14:08:14.949] SEARCH-DuckDuckGo: 5 résultat(s) : Regarder Les Simpson | Épisodes complets | Disney+ -> https://www.disneyplus.com/fr-fr/browse/entity-cac75c8f-a9e2-4d95-ac73-1cf1cc7b9568 | Les Simpson : Streaming - Cinéfil -> https://www.cinefil.com/serie/les-simpson/streaming | Les Simpson en streaming & replay | Molotov TV -> https://www.molotov.tv/fr_fr/p/832/les-simpson | Les Simpson Complet en Francais - Les Simpsons VF - YouTube -> https://www.youtube.com/playlist?list=PLfb_16DRh6124qN2NcmSU2fLn-S1l_qqp
-[14:08:18.018] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 2/2 « Lecteur 2 »
-[14:08:18.019] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : lecteur 2/2 « Lecteur 2 »
-[14:08:18.020] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : lecteur 2/2 « Lecteur 2 »
-[14:08:19.869] SEARCH-Bing: 3 résultat(s) : Les Simpson - Saison 7 - Épisode 20 : Faux permis, vrais ennuis -> https://tvmag.lefigaro.fr/programme-tv/programme/les-simpson-f1994855618 | Les Simpson - Saison 18 - Épisode 5 : Homer s'engage -> https://tvmag.lefigaro.fr/programme-tv/programme/les-simpson-f1011850163 | Les Simpson - Vidéo Dailymotion -> https://www.dailymotion.com/video/x9gc32w
-[14:08:27.906] SEARCH-Brave Search: 23 résultat(s) : YouTube › Adam Bros Pourquoi Les Simpson sont devenus nuls ? -> https://www.youtube.com/watch?v=sZHhuxH8a_Y | YouTube › Les Simpson FRANCE Les Meilleurs Moments des Simpson ! 🤣🔥 (Compilation Inédite !) -> https://www.youtube.com/watch?v=1fcCBWFsxV0 | YouTube › Les Simpson FRANCE Les Meilleurs Moments des Simpson ! 🤣🔥 Compilation Inédite ! Partie 5 -> https://www.youtube.com/watch?v=bWOuoXu9glQ | YouTube › C'est Mattéo Roubaud (La Chaîne Principal) Les Meilleurs Moments Des Simpson #8 (Compilation) -> https://www.youtube.com/watch?v=Tz7FyGU8iV4
-[14:08:33.874] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 4 flux vus
-[14:08:33.874] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 4 flux vus
-[14:08:34.491] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/master.m3u8
-[14:08:34.491] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/master.m3u8
-[14:08:34.497] DL: Épisode 3 VF : flux HLS 2 s http://127.0.0.1:8765/ad/index.m3u8
-[14:08:34.499] DL: Épisode 1 VF : flux HLS 2 s http://127.0.0.1:8765/ad/index.m3u8
-[14:08:34.500] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/index.m3u8
-[14:08:34.502] DL: Épisode 1 VF : flux HLS 0 s http://127.0.0.1:8765/ep1/index.m3u8
-[14:08:36.074] DL: Les Testons - Saison 1 Épisode 1 VF : fichier 2.8 Mo, 90 s, Hls http://127.0.0.1:8765/ep1/master.m3u8
-[14:08:36.881] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 4 flux vus
-[14:08:36.934] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/master.m3u8
-[14:08:36.938] DL: Épisode 2 VF : flux HLS 2 s http://127.0.0.1:8765/ad/index.m3u8
-[14:08:36.941] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/index.m3u8
-[14:08:37.989] DL: Les Testons - Saison 1 Épisode 2 VF : fichier 3.0 Mo, 95 s, Hls http://127.0.0.1:8765/ep2/master.m3u8
-[14:08:39.047] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
-[14:08:41.562] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 1/2 « Lecteur 1 »
-[14:08:42.012] SEARCH-Yandex Vidéo: 0 résultat(s) : 
-[14:09:07.164] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 2/2 « Lecteur 2 »
-[14:09:22.720] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 4 flux vus
-[14:09:22.733] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/master.m3u8
-[14:09:22.737] DL: Épisode 3 VF : flux HLS 2 s http://127.0.0.1:8765/ad/index.m3u8
-[14:09:22.739] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/index.m3u8
-[14:09:23.763] DL: Les Testons - Saison 1 Épisode 3 VF : fichier 3.2 Mo, 100 s, Hls http://127.0.0.1:8765/ep3/master.m3u8
+===== START 2026-12-03 06:54:25 =====
+[06:54:25.038] BOOT: BaseDir=C:\Users\runneradmin\AppData\Local\Programs\Episode Search Video\
+[06:54:25.041] BOOT: OS=Microsoft Windows NT 10.0.26100.0; 64bit=True/True; .NET=8.0.34
+[06:54:34.969] INIT: Prêt
+[06:54:40.913] SEARCH: 2 résultat(s) : Les Testons - Saison 1 -> http://127.0.0.1:8765/index.html | Les Testons - Saison 2 -> http://127.0.0.1:8765/testons-saison-2.html
+[06:54:41.124] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+[06:54:41.125] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+[06:54:41.125] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+[06:54:45.825] SEARCH-YT: 18 résultat(s) : Les Simpson épisode #1 -> https://www.youtube.com/watch?v=eaP6QK3qJ9I&pp=ygULbGVzIHNpbXBzb24%3D | Les Simpson épisode #1 -> https://www.youtube.com/@gp_palemer8806 | les simpson TV -> https://www.youtube.com/@lessimpsonTVv | Les Simpson extrait Futur -> https://www.youtube.com/watch?v=B58MxlpBgro&pp=ygULbGVzIHNpbXBzb24%3D | Les simpson -> https://www.youtube.com/@lessimpson1736
+[06:54:57.953] SEARCH-Google Vidéos: 0 résultat(s) : 
+[06:55:02.869] SEARCH-DuckDuckGo: 6 résultat(s) : Regarder Les Simpson | Épisodes complets | Disney+ -> https://www.disneyplus.com/fr-fr/browse/entity-cac75c8f-a9e2-4d95-ac73-1cf1cc7b9568 | Les Simpson : Streaming - Cinéfil -> https://www.cinefil.com/serie/les-simpson/streaming | Les Simpson en streaming & replay | Molotov TV -> https://www.molotov.tv/fr_fr/p/832/les-simpson | Les Simpson en Français Episodes en Entier - Les Simpson ... - YouTube -> https://www.youtube.com/playlist?list=PLfb_16DRh611kK5qdOkfjCwG6e_WZI-OU
+[06:55:05.918] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 2/2 « Lecteur 2 »
+[06:55:05.918] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : lecteur 2/2 « Lecteur 2 »
+[06:55:05.919] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : lecteur 2/2 « Lecteur 2 »
+[06:55:07.785] SEARCH-Bing: 3 résultat(s) : Les Simpson - Vidéo Dailymotion -> https://www.dailymotion.com/video/x9gc32w | Les Simpson - Vidéo Dailymotion -> https://www.dailymotion.com/video/x9o9rgi | Les Simpson Complet en Francais - Les Simpsons VF - Les ... - YouTube -> https://www.youtube.com/playlist?list=PLfb_16DRh6124qN2NcmSU2fLn-S1l_qqp
+[06:55:12.692] SEARCH-Brave Search: 24 résultat(s) : YouTube › Adam Bros Pourquoi Les Simpson sont devenus nuls ? -> https://www.youtube.com/watch?v=sZHhuxH8a_Y | YouTube › Les Simpson FRANCE Les Meilleurs Moments des Simpson ! 🤣🔥 Compilation Inédite ! Partie 5 -> https://www.youtube.com/watch?v=bWOuoXu9glQ | YouTube › Les Simpson FRANCE Les Meilleurs Moments des Simpson ! 🤣🔥 (Compilation Inédite !) -> https://www.youtube.com/watch?v=1fcCBWFsxV0 | YouTube › C'est Mattéo Roubaud (La Chaîne Principal) Les Meilleurs Moments Des Simpson #8 (Compilation) -> https://www.youtube.com/watch?v=Tz7FyGU8iV4
+[06:55:19.444] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 4 flux vus
+[06:55:19.489] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/master.m3u8
+[06:55:19.492] DL: Épisode 1 VF : flux HLS 2 s http://127.0.0.1:8765/ad/index.m3u8
+[06:55:19.493] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/index.m3u8
+[06:55:20.558] DL: Les Testons - Saison 1 Épisode 1 VF : fichier 2.8 Mo, 90 s, Hls http://127.0.0.1:8765/ep1/master.m3u8
+[06:55:21.455] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 4 flux vus
+[06:55:21.463] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/master.m3u8
+[06:55:21.465] DL: Épisode 3 VF : flux HLS 2 s http://127.0.0.1:8765/ad/index.m3u8
+[06:55:21.467] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/index.m3u8
+[06:55:21.481] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 4 flux vus
+[06:55:21.974] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/master.m3u8
+[06:55:21.975] DL: Épisode 2 VF : flux HLS 2 s http://127.0.0.1:8765/ad/index.m3u8
+[06:55:21.987] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/index.m3u8
+[06:55:22.893] DL: Les Testons - Saison 1 Épisode 2 VF : fichier 3.0 Mo, 95 s, Hls http://127.0.0.1:8765/ep2/master.m3u8
+[06:55:23.981] DL: Les Testons - Saison 1 Épisode 3 VF : fichier 3.2 Mo, 100 s, Hls http://127.0.0.1:8765/ep3/master.m3u8
+[06:55:24.816] SEARCH-Yandex Vidéo: 0 résultat(s) : 
