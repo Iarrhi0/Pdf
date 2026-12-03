@@ -443,7 +443,8 @@ var lab='';var ps=a.previousElementSibling;if(ps)lab=(ps.innerText||'').trim().s
 btn.push({n:c.n,t:(c.el.innerText||'').trim(),g:gi,i:groups[gi].length-1,l:lab.slice(0,20)});});
 window.__esvEp=groups;
 var tails=[],ts={};document.querySelectorAll('a[href]').forEach(function(a){var h=a.href.split('#')[0];if(!/^https?:/.test(h)||ts[h]||h.split('?')[0]===location.href.split('?')[0].split('#')[0]&&false)return;var u;try{u=new URL(h);}catch(e){return;}if(u.hostname!==location.hostname)return;var m=/[\/\-_](\d{1,4})(?:\.html?)?\/?$/.exec(u.pathname);if(!m)return;var n=parseInt(m[1],10);if(n>2000||/\/(page|tag|genre|category|year|annee)\//i.test(u.pathname))return;ts[h]=1;tails.push({n:n,t:(a.textContent||a.title||'').trim().replace(/\s+/g,' ').slice(0,90),u:h});});
-var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textContent)||document.title||'').trim().slice(0,120),dt:(document.title||'').slice(0,160),items:out,buttons:btn,tails:tails});})()";
+var lead=[],ls={};document.querySelectorAll('a[href]').forEach(function(a){var h=a.href.split('#')[0];if(!/^https?:/.test(h)||ls[h])return;var u;try{u=new URL(h);}catch(e){return;}if(u.hostname!==location.hostname)return;var t=(a.innerText||a.textContent||'').trim().replace(/\s+/g,' ');var m=/^0*(\d{1,4})[\s.\-:)]+(\S.{1,150})$/.exec(t);if(!m)return;ls[h]=1;lead.push({n:parseInt(m[1],10),t:m[2].slice(0,100),u:h});});
+var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textContent)||document.title||'').trim().slice(0,120),dt:(document.title||'').slice(0,160),items:out,buttons:btn,tails:tails,lead:lead});})()";
 
     /// <summary>Analyse le résultat de SeriesJs : garde le plus grand groupe de liens d'épisodes de même forme.</summary>
     public static (string Series, List<EpisodeItem> Items) ParseSeries(string json, string pageUrl)
@@ -549,6 +550,17 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
                     .ThenByDescending(g => g.Count).FirstOrDefault();
                 if (tg != null) best = tg;
             }
+            if (best.Select(x => x.Number).Distinct().Count() < need && doc.RootElement.TryGetProperty("lead", out var ld))
+            {
+                // liste numérotée « 1 Titre… 2 Titre… » avec des adresses à identifiant (…/watch/sOMo4KewLn/)
+                var lItems = ld.EnumerateArray().Select(e => new EpisodeItem { Number = e.GetProperty("n").GetDouble(), Title = e.GetProperty("t").GetString() ?? "", Url = e.GetProperty("u").GetString() ?? "" }).ToList();
+                var lg = lItems.GroupBy(i => LoosePattern(i.Url))
+                    .Select(g => g.GroupBy(x => x.Number).Select(x => x.First()).OrderBy(x => x.Number).ToList())
+                    .Where(g => g.Count >= 2 && g.Max(x => x.Number) - g.Min(x => x.Number) <= g.Count * 2)
+                    .OrderByDescending(g => g.Any(x => SameUrl(x.Url, pageUrl)))
+                    .ThenByDescending(g => g.Count).FirstOrDefault();
+                if (lg != null && (lg.Count >= 3 || lg.Any(x => SameUrl(x.Url, pageUrl)))) { best = lg; need = 2; }
+            }
             if (best.Select(x => x.Number).Distinct().Count() < need && !(best.Count >= 2 && best.All(x => Stem(x.Url) == Stem(best[0].Url)) && Stem(best[0].Url).Length > 2)) return (title, new());
             var list = best.GroupBy(i => i.Number).Select(g => g.First()).OrderBy(i => i.Number).ToList();
             foreach (var i in list)
@@ -573,6 +585,14 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
         return last.ToLowerInvariant();
     }
 
+    /// <summary>Adresse « modèle » où chiffres ET identifiants aléatoires (sOMo4KewLn) sont remplacés.</summary>
+    private static string LoosePattern(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return url;
+        var segs = u.AbsolutePath.Split('/').Select(g => (Regex.IsMatch(g, @"^(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9_-]{6,}$") || Regex.IsMatch(g, @"^(?=.*[A-Z])(?=.*[a-z])[A-Za-z0-9_-]{8,}$")) ? "*" : Regex.Replace(g, @"\d+", "#"));
+        return u.Host + string.Join("/", segs);
+    }
+
     private static string Pattern(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return url;
@@ -581,12 +601,23 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
 
     public static string CleanTitle(string title, string pageUrl)
     {
+        // « Titre - NomDuSite … » : on retire les morceaux qui portent le nom du site
+        string label = "";
+        try { label = new Uri(pageUrl).Host.Replace("www.", "").Split('.')[0].ToLowerInvariant(); } catch { }
+        if (label.Length >= 3 && title != null)
+        {
+            var parts = Regex.Split(title, @"\s+[|\-–—]\s+").Where(x => !x.ToLowerInvariant().Contains(label)).ToList();
+            if (parts.Count > 0) title = string.Join(" - ", parts);
+        }
+        title = Regex.Replace(title ?? "", @"\s*\b(vol\.?|volume)\s*\d+.*$", "", RegexOptions.IgnoreCase);
+        title = Regex.Replace(title, @"\s*[\[(]?\b(sub[\s-]?(eng|thai|fr|esp)|raw|remove ?censored|uncensored)\b[\])]?", "", RegexOptions.IgnoreCase).Trim();
         string t = Regex.Replace(title ?? "", @"\s*[|\-–—:]\s*(regarder|voir|streaming|vostfr|vf|anime|en ligne|watch|online|episode|épisode|oav|ova|ona)\b.*$", "", RegexOptions.IgnoreCase).Trim();
         t = Regex.Replace(t, @"^\s*(watch|regarder|voir)\s+", "", RegexOptions.IgnoreCase);
         t = Regex.Replace(t, @"\s+(on|sur|in)\s+[\w\-]+\.(moe|tv|com|net|org|ws|lol|to|cc|io|me|fr|si)\b.*$", "", RegexOptions.IgnoreCase).Trim();
         t = Regex.Replace(t, @"\b(saison|season)\s*\d+\b", m => m.Value, RegexOptions.IgnoreCase);
         t = Regex.Replace(t, @"\s*[\-–—]?\s*\b(épisode|episode|ep|oav|ova|ona)\s*\d+.*$", "", RegexOptions.IgnoreCase).Trim();
         t = Regex.Replace(t, @"[\s\-–(\[]*(vostfr|vf|vosta|multi)[\s)\]]*$", "", RegexOptions.IgnoreCase).Trim();
+        t = Regex.Replace(t, @"[\s,;:|\-–—]+$", "").Trim();
         // page d'une seule vidéo « nom-3 » : le « 3 » final est le numéro, pas le nom de la série
         var tail = Regex.Match(pageUrl ?? "", @"[-_](\d{1,3})/?(?:[?#].*)?$");
         if (tail.Success) t = Regex.Replace(t, @"\s+0*" + tail.Groups[1].Value + @"$", "").Trim();
