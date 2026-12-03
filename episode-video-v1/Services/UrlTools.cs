@@ -8,7 +8,7 @@ namespace EpisodeSearchVideo.Services;
 
 public static class UrlTools
 {
-    private static readonly Regex EpRx = new(@"(?:episode|épisode|episodio|ep|e)[\s\-_.#:]*0*(\d{1,4}(?:[.,]\d)?)(?!\d)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex EpRx = new(@"(?:episode|épisode|episodio|oav|ova|ona|ep|e)[\s\-_.#:]*0*(\d{1,4}(?:[.,]\d)?)(?!\d)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex QualRx = new(@"(?<!\d)(2160|1440|1080|720|480|360|240)p?(?!\d)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public static EpisodeSearchVideo.Models.MediaKind KindOf(string url)

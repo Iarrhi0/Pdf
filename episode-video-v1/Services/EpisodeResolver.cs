@@ -35,15 +35,20 @@ if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
     }
 
     // Onglets « serveur / lecteur » au-dessus de la vidéo (ex. Vidzy, Uqload, Netu) : renvoie la position du n-ième
-    private const string ServerTabsJs = @"(function(n){var lx=/^(lecteur|serveur|server|player|source|link|lien)\s*#?\d{1,2}$|^(vidzy|uqload|netu|voe|dood|doodstream|streamtape|filemoon|vidmoly|sibnet|mixdrop|upstream|lulustream|streamwish|vidoza|vidguard|myvi|sendvid|ok\.ru|vk|smoothpre|vidhide|mp4upload)$/i;
+    private const string ServerTabsJs = @"(function(n){var lx=/^(lecteur|serveur|server|player|source|link|lien)\s*#?\d{1,2}$|^(vidzy|uqload|netu|voe|dood|doodstream|streamtape|filemoon|vidmoly|sibnet|mixdrop|upstream|lulustream|streamwish|vidoza|videoza|vidguard|myvi|sendvid|ok\.ru|vk|smoothpre|vidhide|mp4upload)$/i;
 var ss=[].filter.call(document.querySelectorAll('select'),function(se){return se.options.length>=2&&[].filter.call(se.options,function(o){return lx.test(o.text.trim())||/^https?:\/\/.*(embed|shell|player|\/e\/|\/v\/)/i.test(o.value);}).length>=2;});
 if(ss.length){var se=ss[0];if(n<0)return JSON.stringify({count:se.options.length});var o=se.options[n];if(!o)return '';var before=[].map.call(document.querySelectorAll('iframe'),function(f){return f.src;}).join('|');se.selectedIndex=n;se.dispatchEvent(new Event('input',{bubbles:true}));se.dispatchEvent(new Event('change',{bubbles:true}));
 if(/^https?:/.test(o.value)){var best=null,a=0;document.querySelectorAll('iframe').forEach(function(f){var r=f.getBoundingClientRect();if(r.width*r.height>a){a=r.width*r.height;best=f;}});if(best&&best.src!==o.value)best.src=o.value;}
 return JSON.stringify({name:o.text.trim(),sel:true});}
+var DU=function(e){return e.getAttribute('data-url')||e.getAttribute('data-embed')||e.getAttribute('data-link')||e.getAttribute('data-video')||e.getAttribute('data-iframe')||'';};
+var bl=[].filter.call(document.querySelectorAll('[data-url],[data-embed],[data-link],[data-video],[data-iframe]'),function(e){var v=DU(e);return /^https?:\/\//.test(v)&&!/\.(jpe?g|png|gif|webp|svg|css|js|m3u8|mp4)(\?|$)/i.test(v)&&!/^(IMG|IFRAME|SCRIPT|LINK|A)$/.test(e.tagName)&&new URL(v).hostname!==location.hostname&&!/facebook|twitter|x\.com|whatsapp|telegram|pinterest|reddit|google|discord|instagram|tiktok/i.test(new URL(v).hostname)&&(/embed|\/e\/|\/v\/|player|iframe|video|watch/i.test(v)||lx.test((e.getAttribute('data-name')||'').trim()));});
+if(bl.length>=2){if(n<0)return JSON.stringify({count:bl.length});var b=bl[n];if(!b)return '';var v=DU(b);var nm=(b.getAttribute('data-name')||b.getAttribute('title')||(b.innerText||'').trim().split('\n').pop()||'').trim().slice(0,30);
+b.scrollIntoView({block:'center'});var rb=b.getBoundingClientRect();var ry=rb.top+Math.min(rb.height/2,Math.max(30,rb.height-62));
+return JSON.stringify({x:rb.left+rb.width/2,y:ry,name:nm});}
 var sel='[data-player],[data-server],[data-embed],[data-lecteur],[data-link],[class*=""server""],[class*=""lecteur""],[class*=""fsctab""],[class*=""player-option""],[class*=""source-btn""]';
 var list=[];document.querySelectorAll(sel).forEach(function(e){var t=(e.innerText||'').trim();if(!t||t.length>24||e.tagName==='IFRAME'||e.tagName==='IMG')return;var r=e.getBoundingClientRect();if(r.width<10||r.height<8)return;
 if(list.some(function(o){return o.contains(e)||e.contains(o);}))return;list.push(e);});
-if(list.length<2){var rx=/^(lecteur|serveur|server|player|source|link|lien)\s*#?\d{1,2}$|^(vidzy|uqload|netu|voe|dood|doodstream|streamtape|filemoon|vidmoly|sibnet|mixdrop|upstream|lulustream|streamwish|vidoza|vidguard|myvi|sendvid|ok\.ru|vk|smoothpre|vidhide|mp4upload)$/i;
+if(list.length<2){var rx=/^(lecteur|serveur|server|player|source|link|lien)\s*#?\d{1,2}$|^(vidzy|uqload|netu|voe|dood|doodstream|streamtape|filemoon|vidmoly|sibnet|mixdrop|upstream|lulustream|streamwish|vidoza|videoza|vidguard|myvi|sendvid|ok\.ru|vk|smoothpre|vidhide|mp4upload)$/i;
 document.querySelectorAll('body *').forEach(function(e){if(e.children.length>2||e.tagName==='SCRIPT'||e.tagName==='STYLE'||e.tagName==='OPTION')return;var t=(e.innerText||'').trim();if(!t||t.length>20||!rx.test(t))return;var r=e.getBoundingClientRect();if(r.width<10||r.height<8)return;
 if(list.some(function(o){return o.contains(e)||e.contains(o);}))return;list.push(e);});}
 if(n<0)return JSON.stringify({count:list.length});if(!list[n])return '';var e=list[n];e.scrollIntoView({block:'center'});var r=e.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2,name:(e.innerText||'').trim()});})";
@@ -242,11 +247,11 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 if (sig2 == lastSig) { s.Sniffer.Reset(url); await Ui(async () => { try { await TrustedClick(s.View.CoreWebView2, await s.View.CoreWebView2.ExecuteScriptAsync(ServerTabsJs + $"({idx})")); } catch { } return 0; }); }
             }
             // réparation : on commence directement par une autre source (celle qui a marché, ou la suivante)
-            if (startServer > 0)
+            // on choisit toujours un lecteur au départ : certains sites n'en chargent aucun tant qu'on n'a pas cliqué
             {
                 await Task.Delay(2500, token);
                 serverCount = await CountServers();
-                if (serverCount > 1) { server = startServer % serverCount; s.Sniffer.Reset(url); await ClickServer(server); }
+                if (serverCount > 1) { server = Math.Max(0, startServer) % serverCount; s.Sniffer.Reset(url); await ClickServer(server); }
             }
             while ((DateTime.Now - start).TotalSeconds < 120)
             {
@@ -425,12 +430,12 @@ out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));
 
     // ───────────────────────── Détection de série sur une page ─────────────────────────
 
-    public const string SeriesJs = @"(function(){var out=[],seen={};var rx=/(?:episode|épisode|episodio|ep|e)[\s\-_.#:]*0*(\d{1,4}(?:[.,]\d)?)(?!\d)/i;
+    public const string SeriesJs = @"(function(){var out=[],seen={};var rx=/(?:episode|épisode|episodio|oav|ova|ona|ep|e)[\s\-_.#:]*0*(\d{1,4}(?:[.,]\d)?)(?!\d)/i;
 document.querySelectorAll('a[href]').forEach(function(a){var h=a.href;if(!/^https?:/.test(h))return;var t=(a.textContent||'').trim().replace(/\s+/g,' ').replace(/\d{1,2}:\d{2}(?::\d{2})?(?!\d)/g,' ').replace(/[\d.,]+\s*[kmb]?\s*(views|vues|vue)\b/ig,' ').replace(/[·•]\s*\d{4}\b/g,' ').replace(/\s+/g,' ').trim();
 var p='';try{p=decodeURIComponent(h.split('?')[0].split('/').slice(3).join('/'));}catch(e){p=h;}
 var m=rx.exec(t)||rx.exec(p);if(!m)return;var n=parseFloat(m[1].replace(',','.'));if(isNaN(n)||n>5000)return;var k=h.split('#')[0];if(seen[k])return;seen[k]=1;out.push({n:n,t:t.slice(0,90),u:k});});
 document.querySelectorAll('select').forEach(function(se){var ok=[].filter.call(se.options,function(o){return rx.test(o.text)&&/^https?:/.test(o.value);});if(ok.length<2)return;ok.forEach(function(o){var m=rx.exec(o.text);var n=parseFloat(m[1].replace(',','.'));var k=o.value.split('#')[0];if(isNaN(n)||seen[k])return;seen[k]=1;out.push({n:n,t:o.text.trim().slice(0,90),u:k});});});
-var rxT=/^\s*(?:episode|épisode|ep\.?|e)\s*0*(\d{1,4}(?:[.,]\d)?)\s*$/i,cand=[];
+var rxT=/^\s*(?:episode|épisode|oav|ova|ona|ep\.?|e)\s*0*(\d{1,4}(?:[.,]\d)?)\s*(?:vostfr|vf)?\s*$/i,cand=[];
 document.querySelectorAll('body *').forEach(function(el){if(el.children.length>4||el.tagName==='A'||el.tagName==='OPTION'||el.tagName==='SELECT'||el.closest('a[href],select'))return;var t=(el.innerText||'').trim();if(!t||t.length>30)return;var m=rxT.exec(t);if(m)cand.push({el:el,n:parseFloat(m[1].replace(',','.'))});});
 cand=cand.filter(function(c){return !cand.some(function(o){return o!==c&&c.el.contains(o.el);});});
 var groups=[],keys=[],btn=[];cand.forEach(function(c){var a=c.el.parentElement;while(a&&a!==document.body){var k=0;for(var i=0;i<cand.length;i++)if(a.contains(cand[i].el))k++;if(k>=3)break;a=a.parentElement;}if(!a)return;var gi=keys.indexOf(a);if(gi<0){gi=keys.length;keys.push(a);groups.push([]);}groups[gi].push(c.el);
@@ -576,11 +581,11 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
 
     public static string CleanTitle(string title, string pageUrl)
     {
-        string t = Regex.Replace(title ?? "", @"\s*[|\-–—:]\s*(regarder|voir|streaming|vostfr|vf|anime|en ligne|watch|online|episode|épisode).*$", "", RegexOptions.IgnoreCase).Trim();
+        string t = Regex.Replace(title ?? "", @"\s*[|\-–—:]\s*(regarder|voir|streaming|vostfr|vf|anime|en ligne|watch|online|episode|épisode|oav|ova|ona)\b.*$", "", RegexOptions.IgnoreCase).Trim();
         t = Regex.Replace(t, @"^\s*(watch|regarder|voir)\s+", "", RegexOptions.IgnoreCase);
         t = Regex.Replace(t, @"\s+(on|sur|in)\s+[\w\-]+\.(moe|tv|com|net|org|ws|lol|to|cc|io|me|fr|si)\b.*$", "", RegexOptions.IgnoreCase).Trim();
         t = Regex.Replace(t, @"\b(saison|season)\s*\d+\b", m => m.Value, RegexOptions.IgnoreCase);
-        t = Regex.Replace(t, @"\s*(épisode|episode|ep)\s*\d+.*$", "", RegexOptions.IgnoreCase).Trim();
+        t = Regex.Replace(t, @"\s*[\-–—]?\s*\b(épisode|episode|ep|oav|ova|ona)\s*\d+.*$", "", RegexOptions.IgnoreCase).Trim();
         t = Regex.Replace(t, @"[\s\-–(\[]*(vostfr|vf|vosta|multi)[\s)\]]*$", "", RegexOptions.IgnoreCase).Trim();
         // page d'une seule vidéo « nom-3 » : le « 3 » final est le numéro, pas le nom de la série
         var tail = Regex.Match(pageUrl ?? "", @"[-_](\d{1,3})/?(?:[?#].*)?$");
