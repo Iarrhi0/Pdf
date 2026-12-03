@@ -432,7 +432,8 @@ var groups=[],keys=[],btn=[];cand.forEach(function(c){var a=c.el.parentElement;w
 var lab='';var ps=a.previousElementSibling;if(ps)lab=(ps.innerText||'').trim().split('\n')[0];if(!lab&&a.parentElement)lab=(a.parentElement.innerText||'').trim().split('\n')[0];
 btn.push({n:c.n,t:(c.el.innerText||'').trim(),g:gi,i:groups[gi].length-1,l:lab.slice(0,20)});});
 window.__esvEp=groups;
-var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textContent)||document.title||'').trim().slice(0,120),dt:(document.title||'').slice(0,160),items:out,buttons:btn});})()";
+var tails=[],ts={};document.querySelectorAll('a[href]').forEach(function(a){var h=a.href.split('#')[0];if(!/^https?:/.test(h)||ts[h]||h.split('?')[0]===location.href.split('?')[0].split('#')[0]&&false)return;var u;try{u=new URL(h);}catch(e){return;}if(u.hostname!==location.hostname)return;var m=/[\/\-_](\d{1,4})(?:\.html?)?\/?$/.exec(u.pathname);if(!m)return;var n=parseInt(m[1],10);if(n>2000||/\/(page|tag|genre|category|year|annee)\//i.test(u.pathname))return;ts[h]=1;tails.push({n:n,t:(a.textContent||a.title||'').trim().replace(/\s+/g,' ').slice(0,90),u:h});});
+var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textContent)||document.title||'').trim().slice(0,120),dt:(document.title||'').slice(0,160),items:out,buttons:btn,tails:tails});})()";
 
     /// <summary>Analyse le résultat de SeriesJs : garde le plus grand groupe de liens d'épisodes de même forme.</summary>
     public static (string Series, List<EpisodeItem> Items) ParseSeries(string json, string pageUrl)
@@ -477,10 +478,15 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
                 Title = e.GetProperty("t").GetString() ?? "",
                 Url = e.GetProperty("u").GetString() ?? ""
             }).ToList();
+            // la page ouverte est elle-même un épisode (« nom-1 ») : elle compte dans la liste, même si elle n'y a pas de lien
+            var pageTail = Regex.Match(Uri.TryCreate(pageUrl, UriKind.Absolute, out var pu) ? pu.AbsolutePath : "", @"[/\-_](\d{1,4})(?:\.html?)?/?$");
+            double? pageNum = UrlTools.Episode(pageUrl) ?? (pageTail.Success ? double.Parse(pageTail.Groups[1].Value) : null);
+            EpisodeItem? self = pageNum is double pn && pn < 2000 ? new EpisodeItem { Number = pn, Title = $"Épisode {pn:g}", Url = pageUrl.Split('#')[0] } : null;
+            if (self != null && !items.Any(x => SameUrl(x.Url, pageUrl))) items.Add(self);
             // la liste qui contient la page ouverte passe avant les listes « vidéos similaires » d'à côté
             string stem = Stem(pageUrl);
             var groups = items.GroupBy(i => Pattern(i.Url))
-                .OrderByDescending(g => g.Any(x => SameUrl(x.Url, pageUrl) || (stem.Length > 2 && Stem(x.Url) == stem)))
+                .OrderByDescending(g => g.Select(x => x.Number).Distinct().Count() >= 2 && g.Any(x => SameUrl(x.Url, pageUrl) || (stem.Length > 2 && Stem(x.Url) == stem)))
                 .ThenByDescending(g => g.Select(x => x.Number).Distinct().Count()).ToList();
             var best = groups.FirstOrDefault()?.ToList() ?? new();
             string series = CleanTitle(title, pageUrl);
@@ -508,13 +514,29 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
                     ClickRef = $"{e.GetProperty("g").GetInt32()}:{e.GetProperty("i").GetInt32()}",
                     Group = (e.GetProperty("l").GetString() ?? "").Trim()
                 }).ToList();
-                var byGroup = bl.GroupBy(b => b.ClickRef.Split(':')[0]).Where(g => g.Count() >= 3).ToList();
-                if (byGroup.Count == 0) return (title, new());
+                var byGroup = bl.GroupBy(b => b.ClickRef.Split(':')[0]).Where(g => g.Count() >= 3 || (g.Count() >= 2 && g.All(x => Regex.IsMatch(x.Title, @"^\s*(episode|épisode|ep)\b", RegexOptions.IgnoreCase)))).ToList();
+                if (byGroup.Count > 0)
+                {
                 var res = byGroup.SelectMany(g => g.GroupBy(x => x.Number).Select(x => x.First()).OrderBy(x => x.Number)).ToList();
                 foreach (var r in res) if (string.IsNullOrWhiteSpace(r.Group)) r.Group = "Liste " + (int.Parse(r.ClickRef.Split(':')[0]) + 1);
                 return (series, res);
+                }
             }
-            if (best.Select(x => x.Number).Distinct().Count() < need) return (title, new());
+            if (best.Select(x => x.Number).Distinct().Count() < need && doc.RootElement.TryGetProperty("tails", out var tl))
+            {
+                // dernier recours : liens « …/nom/12 » ou « nom-12.html » sans le mot « épisode »
+                var tItems = tl.EnumerateArray().Select(e => new EpisodeItem { Number = e.GetProperty("n").GetDouble(), Title = e.GetProperty("t").GetString() ?? "", Url = e.GetProperty("u").GetString() ?? "" }).ToList();
+                if (self != null && !tItems.Any(x => SameUrl(x.Url, pageUrl))) tItems.Add(self);
+                var tg = tItems.GroupBy(i => Pattern(i.Url))
+                    .Select(g => g.GroupBy(x => x.Number).Select(x => x.First()).OrderBy(x => x.Number).ToList())
+                    .Where(g => g.Count >= 3 || (g.Count >= 2 && stem.Length > 2 && g.All(x => Stem(x.Url) == stem)))
+                    // une vraie liste d'épisodes : numéros proches et suivis (1,2,3…), pas des identifiants au hasard
+                    .Where(g => g.Max(x => x.Number) - g.Min(x => x.Number) <= g.Count * 3)
+                    .OrderByDescending(g => g.Any(x => SameUrl(x.Url, pageUrl) || (stem.Length > 2 && Stem(x.Url) == stem)))
+                    .ThenByDescending(g => g.Count).FirstOrDefault();
+                if (tg != null) best = tg;
+            }
+            if (best.Select(x => x.Number).Distinct().Count() < need && !(best.Count >= 2 && best.All(x => Stem(x.Url) == Stem(best[0].Url)) && Stem(best[0].Url).Length > 2)) return (title, new());
             var list = best.GroupBy(i => i.Number).Select(g => g.First()).OrderBy(i => i.Number).ToList();
             foreach (var i in list)
             {
