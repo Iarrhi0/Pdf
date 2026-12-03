@@ -421,7 +421,7 @@ out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));
     // ───────────────────────── Détection de série sur une page ─────────────────────────
 
     public const string SeriesJs = @"(function(){var out=[],seen={};var rx=/(?:episode|épisode|episodio|ep|e)[\s\-_.#:]*0*(\d{1,4}(?:[.,]\d)?)(?!\d)/i;
-document.querySelectorAll('a[href]').forEach(function(a){var h=a.href;if(!/^https?:/.test(h))return;var t=(a.textContent||'').trim().replace(/\s+/g,' ').replace(/\d{1,2}:\d{2}(?::\d{2})?(?!\d)/g,' ').replace(/\s+/g,' ').trim();
+document.querySelectorAll('a[href]').forEach(function(a){var h=a.href;if(!/^https?:/.test(h))return;var t=(a.textContent||'').trim().replace(/\s+/g,' ').replace(/\d{1,2}:\d{2}(?::\d{2})?(?!\d)/g,' ').replace(/[\d.,]+\s*[kmb]?\s*(views|vues|vue)\b/ig,' ').replace(/[·•]\s*\d{4}\b/g,' ').replace(/\s+/g,' ').trim();
 var p='';try{p=decodeURIComponent(h.split('?')[0].split('/').slice(3).join('/'));}catch(e){p=h;}
 var m=rx.exec(t)||rx.exec(p);if(!m)return;var n=parseFloat(m[1].replace(',','.'));if(isNaN(n)||n>5000)return;var k=h.split('#')[0];if(seen[k])return;seen[k]=1;out.push({n:n,t:t.slice(0,90),u:k});});
 document.querySelectorAll('select').forEach(function(se){var ok=[].filter.call(se.options,function(o){return rx.test(o.text)&&/^https?:/.test(o.value);});if(ok.length<2)return;ok.forEach(function(o){var m=rx.exec(o.text);var n=parseFloat(m[1].replace(',','.'));var k=o.value.split('#')[0];if(isNaN(n)||seen[k])return;seen[k]=1;out.push({n:n,t:o.text.trim().slice(0,90),u:k});});});
@@ -491,7 +491,12 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
                 if (other.Length > 2 && best.All(x => Stem(x.Url) == other))
                     series = UrlTools.Sanitize(System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(other.Replace('-', ' ').Replace('_', ' ').Trim()));
             }
-            if (best.Select(x => x.Number).Distinct().Count() < 3 && doc.RootElement.TryGetProperty("buttons", out var btns))
+            // 2 épisodes suffisent quand la liste est clairement une série (mêmes adresses « nom-1, nom-2 » ou libellés « Épisode N »)
+            string gstem = best.Count > 0 ? Stem(best[0].Url) : "";
+            bool seriesLike = best.Count >= 2 && gstem.Length > 2 && best.All(x => Stem(x.Url) == gstem)
+                              && (gstem == stem || best.All(x => Regex.IsMatch(x.Title, @"\b(ep|épisode|episode)\b", RegexOptions.IgnoreCase)));
+            int need = seriesLike ? 2 : 3;
+            if (best.Select(x => x.Number).Distinct().Count() < need && doc.RootElement.TryGetProperty("buttons", out var btns))
             {
                 // épisodes affichés en boutons (sans lien) : un élément par bouton, regroupés par liste (VF, VOSTFR…)
                 var bl = btns.EnumerateArray().Select(e => new EpisodeItem
@@ -509,7 +514,7 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
                 foreach (var r in res) if (string.IsNullOrWhiteSpace(r.Group)) r.Group = "Liste " + (int.Parse(r.ClickRef.Split(':')[0]) + 1);
                 return (series, res);
             }
-            if (best.Select(x => x.Number).Distinct().Count() < 3) return (title, new());
+            if (best.Select(x => x.Number).Distinct().Count() < need) return (title, new());
             var list = best.GroupBy(i => i.Number).Select(g => g.First()).OrderBy(i => i.Number).ToList();
             foreach (var i in list)
             {
@@ -542,9 +547,14 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
     public static string CleanTitle(string title, string pageUrl)
     {
         string t = Regex.Replace(title ?? "", @"\s*[|\-–—:]\s*(regarder|voir|streaming|vostfr|vf|anime|en ligne|watch|online|episode|épisode).*$", "", RegexOptions.IgnoreCase).Trim();
+        t = Regex.Replace(t, @"^\s*(watch|regarder|voir)\s+", "", RegexOptions.IgnoreCase);
+        t = Regex.Replace(t, @"\s+(on|sur|in)\s+[\w\-]+\.(moe|tv|com|net|org|ws|lol|to|cc|io|me|fr|si)\b.*$", "", RegexOptions.IgnoreCase).Trim();
         t = Regex.Replace(t, @"\b(saison|season)\s*\d+\b", m => m.Value, RegexOptions.IgnoreCase);
         t = Regex.Replace(t, @"\s*(épisode|episode|ep)\s*\d+.*$", "", RegexOptions.IgnoreCase).Trim();
         t = Regex.Replace(t, @"[\s\-–(\[]*(vostfr|vf|vosta|multi)[\s)\]]*$", "", RegexOptions.IgnoreCase).Trim();
+        // page d'une seule vidéo « nom-3 » : le « 3 » final est le numéro, pas le nom de la série
+        var tail = Regex.Match(pageUrl ?? "", @"[-_](\d{1,3})/?(?:[?#].*)?$");
+        if (tail.Success) t = Regex.Replace(t, @"\s+0*" + tail.Groups[1].Value + @"$", "").Trim();
         if (t.Length < 2 || t.Length > 80) t = UrlTools.GuessSeries(pageUrl);
         return EnsureSeason(UrlTools.Sanitize(t), pageUrl, title);
     }

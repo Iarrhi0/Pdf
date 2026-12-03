@@ -536,11 +536,11 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
             try
             {
                 var r = EpisodeResolver.ParseSeries(await _browser.CoreWebView2.ExecuteScriptAsync(EpisodeResolver.SeriesJs), page);
-                if (r.Items.Count >= 3) { _detected = r; break; }
+                if (r.Items.Count >= 2) { _detected = r; break; }
             }
             catch { }
         }
-        if (_detected.Items.Count < 3) return;
+        if (_detected.Items.Count < 2) return;
         if (_autoSeries) { _autoSeries = false; _ = AnalyzeAsync(true); }
         var gnames = _detected.Items.Select(i => i.Group).Where(g => g.Length > 0).Distinct().ToList();
         ShowInfo($"Série détectée : {_detected.Series} — {_detected.Items.Count(i => i.Group == _detected.Items[0].Group)} épisodes{(gnames.Count > 1 ? " (" + string.Join(" / ", gnames) + ")" : "")}", ("Choisir les épisodes", Theme.Violet, () => _ = AnalyzeAsync(false)),
@@ -553,9 +553,9 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         string page = _browser.Source?.ToString() ?? "";
         // toujours relue sur la page actuelle (le site a pu changer de vidéo sans recharger)
         var r = EpisodeResolver.ParseSeries(await _browser.CoreWebView2.ExecuteScriptAsync(EpisodeResolver.SeriesJs), page);
-        if (r.Items.Count < 3 && _detectedUrl == page) r = _detected;
+        if (r.Items.Count < 2 && _detectedUrl == page) r = _detected;
         {
-            if (r.Items.Count < 3) { _header.SetStatus("Aucune liste d'épisodes sur cette page (ouvre la page de la série)", Theme.Red); return; }
+            if (r.Items.Count < 2) { _header.SetStatus("Aucune liste d'épisodes sur cette page (ouvre la page de la série)", Theme.Red); return; }
             _detected = r; _detectedUrl = page;
         }
         double? cur = UrlTools.Episode(page);
