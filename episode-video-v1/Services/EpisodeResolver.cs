@@ -175,7 +175,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
     }
 
     /// <summary>Ouvre la page et renvoie les flux vidéo trouvés (vide si rien en ~35 s).</summary>
-    public async Task<List<MediaInfo>> ResolveAsync(string url, CancellationToken token, string clickRef = "", int startServer = 0, Action<int, string>? onServer = null)
+    public async Task<List<MediaInfo>> ResolveAsync(string url, CancellationToken token, string clickRef = "", int startServer = 0, Action<int, string>? onServer = null, Action<string>? onStatus = null)
     {
         await _free.WaitAsync(token);
         Slot? slot = null;
@@ -256,6 +256,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             while ((DateTime.Now - start).TotalSeconds < 120)
             {
                 round++;
+                if (round % 2 == 1) try { onStatus?.Invoke($"Recherche de la vidéo • lecteur {server + 1}/{Math.Max(serverCount, 1)}{(serverName.Length > 0 ? " « " + serverName + " »" : "")} • {(int)(DateTime.Now - start).TotalSeconds} s / 120 s"); } catch { }
                 serverRounds++;
                 await Task.Delay(2000, token);
                 var found = s.Sniffer.Snapshot();

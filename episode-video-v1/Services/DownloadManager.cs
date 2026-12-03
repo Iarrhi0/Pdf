@@ -466,7 +466,7 @@ public sealed class DownloadManager : IDisposable
         Set(job, gen, JobState.Render, job.ClickRef.Length > 0 ? "Ouverture de l'épisode sur la page…" : "Recherche de la vidéo sur la page…");
         int startServer = job.ServerTry >= 0 ? job.ServerTry : GoodServer.GetValueOrDefault(HostOf(job.Url), 0);
         if (startServer > 0) Set(job, gen, JobState.Render, $"Essai d'une autre source (n° {startServer + 1})…");
-        var found = await _resolver.ResolveAsync(job.Url, token, job.ClickRef, startServer, (idx, name) => { job.LastServer = idx; job.ServerName = name; });
+        var found = await _resolver.ResolveAsync(job.Url, token, job.ClickRef, startServer, (idx, name) => { job.LastServer = idx; job.ServerName = name; }, msg => { if (job.Generation == gen) { job.Phase = (job.AutoRetries > 0 ? $"Essai {job.AutoRetries + 1}/{_settings.AutoRetry + 1} • " : "") + msg; NotifyThrottled(); } });
         EnsureGen(job, gen);
         found = found.Where(m => !AdUrls.ContainsKey(m.Url) && !job.BadMedia.Contains(m.Url)).ToList();
         var pick = MediaSniffer.Pick(found, job.Quality);
