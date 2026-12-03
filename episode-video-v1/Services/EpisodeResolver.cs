@@ -431,7 +431,7 @@ out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));
 
     // ───────────────────────── Détection de série sur une page ─────────────────────────
 
-    public const string SeriesJs = @"(function(){var out=[],seen={};var rx=/(?:episode|épisode|episodio|oav|ova|ona|ep|e)[\s\-_.#:]*0*(\d{1,4}(?:[.,]\d)?)(?!\d)/i;
+    public const string SeriesJs = @"(function(){var out=[],seen={};var rx=/(?:episode|épisode|episodio|oav|ova|ona|vol\.?|volume|ตอนที่|ตอน|第|ep|e)[\s\-_.#:]*0*(\d{1,4}(?:[.,]\d)?)(?!\d)/i;
 document.querySelectorAll('a[href]').forEach(function(a){var h=a.href;if(!/^https?:/.test(h))return;var t=(a.textContent||'').trim().replace(/\s+/g,' ').replace(/\d{1,2}:\d{2}(?::\d{2})?(?!\d)/g,' ').replace(/[\d.,]+\s*[kmb]?\s*(views|vues|vue)\b/ig,' ').replace(/[·•]\s*\d{4}\b/g,' ').replace(/\s+/g,' ').trim();
 var p='';try{p=decodeURIComponent(h.split('?')[0].split('/').slice(3).join('/'));}catch(e){p=h;}
 var m=rx.exec(t)||rx.exec(p);if(!m)return;var n=parseFloat(m[1].replace(',','.'));if(isNaN(n)||n>5000)return;var k=h.split('#')[0];if(seen[k])return;seen[k]=1;out.push({n:n,t:t.slice(0,90),u:k});});
@@ -445,7 +445,8 @@ btn.push({n:c.n,t:(c.el.innerText||'').trim(),g:gi,i:groups[gi].length-1,l:lab.s
 window.__esvEp=groups;
 var tails=[],ts={};document.querySelectorAll('a[href]').forEach(function(a){var h=a.href.split('#')[0];if(!/^https?:/.test(h)||ts[h]||h.split('?')[0]===location.href.split('?')[0].split('#')[0]&&false)return;var u;try{u=new URL(h);}catch(e){return;}if(u.hostname!==location.hostname)return;var m=/[\/\-_](\d{1,4})(?:\.html?)?\/?$/.exec(u.pathname);if(!m)return;var n=parseInt(m[1],10);if(n>2000||/\/(page|tag|genre|category|year|annee)\//i.test(u.pathname))return;ts[h]=1;tails.push({n:n,t:(a.textContent||a.title||'').trim().replace(/\s+/g,' ').slice(0,90),u:h});});
 var lead=[],ls={};document.querySelectorAll('a[href]').forEach(function(a){var h=a.href.split('#')[0];if(!/^https?:/.test(h)||ls[h])return;var u;try{u=new URL(h);}catch(e){return;}if(u.hostname!==location.hostname)return;var t=(a.innerText||a.textContent||'').trim().replace(/\s+/g,' ');var m=/^0*(\d{1,4})[\s.\-:)]+(\S.{1,150})$/.exec(t);if(!m)return;ls[h]=1;lead.push({n:parseInt(m[1],10),t:m[2].slice(0,100),u:h});});
-var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textContent)||document.title||'').trim().slice(0,120),dt:(document.title||'').slice(0,160),items:out,buttons:btn,tails:tails,lead:lead});})()";
+var cards=[],cs={};document.querySelectorAll('a[href]').forEach(function(a){var h=a.href.split('#')[0];if(!/^https?:/.test(h)||cs[h])return;var u;try{u=new URL(h);}catch(e){return;}if(u.hostname!==location.hostname||u.pathname.length<2||a.closest('nav,header,footer,[class*=menu]'))return;var t=(a.innerText||a.getAttribute('title')||(a.querySelector('img')||{}).alt||'').trim().replace(/\s+/g,' ');if(t.length<3||t.length>150)return;cs[h]=1;cards.push({t:t,u:h});});
+var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textContent)||document.title||'').trim().slice(0,120),dt:(document.title||'').slice(0,160),items:out,buttons:btn,tails:tails,lead:lead,cards:cards.slice(0,300)});})()";
 
     /// <summary>Analyse le résultat de SeriesJs : garde le plus grand groupe de liens d'épisodes de même forme.</summary>
     public static (string Series, List<EpisodeItem> Items) ParseSeries(string json, string pageUrl)
@@ -562,8 +563,31 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
                     .ThenByDescending(g => g.Count).FirstOrDefault();
                 if (lg != null && (lg.Count >= 3 || lg.Any(x => SameUrl(x.Url, pageUrl)))) { best = lg; need = 2; }
             }
+            if (best.Select(x => x.Number).Distinct().Count() < need && doc.RootElement.TryGetProperty("cards", out var cd))
+            {
+                // dernier recours : cartes dont les titres commencent par le même nom (« Oni Chichi Vol 1 », « Oni Chichi ตอนที่ 1 »…)
+                var cItems = cd.EnumerateArray().Select(e => (T: e.GetProperty("t").GetString() ?? "", U: e.GetProperty("u").GetString() ?? "")).ToList();
+                string baseName = CleanTitle(title, pageUrl).ToLowerInvariant();
+                var picked = new List<EpisodeItem>();
+                foreach (var g in cItems.GroupBy(c => LoosePattern(c.U)))
+                {
+                    var same = g.Where(c => baseName.Length >= 4 && c.T.ToLowerInvariant().StartsWith(baseName)).ToList();
+                    if (same.Count < 2 || same.Count <= picked.Count) continue;
+                    int k = 0;
+                    picked = same.Select(c =>
+                    {
+                        k++;
+                        var m = Regex.Match(c.T.Substring(Math.Min(baseName.Length, c.T.Length)), @"(\d{1,4})");
+                        return new EpisodeItem { Number = m.Success ? double.Parse(m.Groups[1].Value) : k, Title = c.T, Url = c.U };
+                    }).ToList();
+                }
+                if (picked.Count >= 2) { best = picked; need = 1; }
+            }
             if (best.Select(x => x.Number).Distinct().Count() < need && !(best.Count >= 2 && best.All(x => Stem(x.Url) == Stem(best[0].Url)) && Stem(best[0].Url).Length > 2)) return (title, new());
-            var list = best.GroupBy(i => i.Number).Select(g => g.First()).OrderBy(i => i.Number).ToList();
+            // même épisode en plusieurs versions (Sub-Eng, sous-titres thaï, VF/VOSTFR…) : une liste par version
+            foreach (var i in best) if (string.IsNullOrEmpty(i.Group)) i.Group = LangTag(i.Title);
+            var list = best.GroupBy(i => (i.Number, i.Group)).Select(g => g.First()).OrderBy(i => i.Group).ThenBy(i => i.Number).ToList();
+            if (list.Select(x => x.Group).Distinct().Count() < 2) foreach (var i in list) i.Group = "";
             foreach (var i in list)
             {
                 i.Series = series;
@@ -587,6 +611,17 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
     }
 
     /// <summary>Adresse « modèle » où chiffres ET identifiants aléatoires (sOMo4KewLn) sont remplacés.</summary>
+    private static string LangTag(string title)
+    {
+        string t = title ?? "";
+        if (Regex.IsMatch(t, @"ซับไทย|พากย์ไทย|\bthai\b|sub[\s-]?th\b", RegexOptions.IgnoreCase)) return "Thaï";
+        if (Regex.IsMatch(t, @"remove ?censored|uncensored", RegexOptions.IgnoreCase)) return "Non censuré";
+        if (Regex.IsMatch(t, @"sub[\s-]?eng|\beng(lish)?\b|vostA", RegexOptions.IgnoreCase)) return "Sub-Eng";
+        if (Regex.IsMatch(t, @"\bvostfr\b", RegexOptions.IgnoreCase)) return "VOSTFR";
+        if (Regex.IsMatch(t, @"\bvf\b", RegexOptions.IgnoreCase)) return "VF";
+        return "";
+    }
+
     private static string LoosePattern(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return url;
