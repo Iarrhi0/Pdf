@@ -436,7 +436,7 @@ var p='';try{p=decodeURIComponent(h.split('?')[0].split('/').slice(3).join('/'))
 var m=rx.exec(t)||rx.exec(p);if(!m)return;var n=parseFloat(m[1].replace(',','.'));if(isNaN(n)||n>5000)return;var k=h.split('#')[0];if(seen[k])return;seen[k]=1;out.push({n:n,t:t.slice(0,90),u:k});});
 document.querySelectorAll('select').forEach(function(se){var ok=[].filter.call(se.options,function(o){return rx.test(o.text)&&/^https?:/.test(o.value);});if(ok.length<2)return;ok.forEach(function(o){var m=rx.exec(o.text);var n=parseFloat(m[1].replace(',','.'));var k=o.value.split('#')[0];if(isNaN(n)||seen[k])return;seen[k]=1;out.push({n:n,t:o.text.trim().slice(0,90),u:k});});});
 var rxT=/^\s*(?:episode|épisode|oav|ova|ona|ep\.?|e)\s*0*(\d{1,4}(?:[.,]\d)?)\s*(?:vostfr|vf)?\s*$/i,cand=[];
-document.querySelectorAll('body *').forEach(function(el){if(el.children.length>4||el.tagName==='A'||el.tagName==='OPTION'||el.tagName==='SELECT'||el.closest('a[href],select'))return;var t=(el.innerText||'').trim();if(!t||t.length>30)return;var m=rxT.exec(t);if(m)cand.push({el:el,n:parseFloat(m[1].replace(',','.'))});});
+document.querySelectorAll('body *').forEach(function(el){if(el.children.length>4||el.tagName==='A'||el.tagName==='OPTION'||el.tagName==='SELECT'||el.closest('a[href],select,nav,header,footer,[class*=menu],[id*=menu]'))return;var t=(el.innerText||'').trim();if(!t||t.length>30)return;var m=rxT.exec(t);if(m)cand.push({el:el,n:parseFloat(m[1].replace(',','.'))});});
 cand=cand.filter(function(c){return !cand.some(function(o){return o!==c&&c.el.contains(o.el);});});
 var groups=[],keys=[],btn=[];cand.forEach(function(c){var a=c.el.parentElement;while(a&&a!==document.body){var k=0;for(var i=0;i<cand.length;i++)if(a.contains(cand[i].el))k++;if(k>=3)break;a=a.parentElement;}if(!a)return;var gi=keys.indexOf(a);if(gi<0){gi=keys.length;keys.push(a);groups.push([]);}groups[gi].push(c.el);
 var lab='';var ps=a.previousElementSibling;if(ps)lab=(ps.innerText||'').trim().split('\n')[0];if(!lab&&a.parentElement)lab=(a.parentElement.innerText||'').trim().split('\n')[0];
@@ -528,7 +528,7 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
                     ClickRef = $"{e.GetProperty("g").GetInt32()}:{e.GetProperty("i").GetInt32()}",
                     Group = (e.GetProperty("l").GetString() ?? "").Trim()
                 }).ToList();
-                var byGroup = bl.GroupBy(b => b.ClickRef.Split(':')[0]).Where(g => g.Count() >= 3 || (g.Count() >= 2 && g.All(x => Regex.IsMatch(x.Title, @"^\s*(episode|épisode|ep)\b", RegexOptions.IgnoreCase)))).ToList();
+                var byGroup = bl.GroupBy(b => b.ClickRef.Split(':')[0]).Where(g => { int d = g.Select(x => x.Number).Distinct().Count(); return d >= 3 || (d >= 2 && g.All(x => Regex.IsMatch(x.Title, @"^\s*(episode|épisode|ep|oav|ova)\b", RegexOptions.IgnoreCase))); }).ToList();
                 if (byGroup.Count > 0)
                 {
                 var res = byGroup.SelectMany(g => g.GroupBy(x => x.Number).Select(x => x.First()).OrderBy(x => x.Number)).ToList();
