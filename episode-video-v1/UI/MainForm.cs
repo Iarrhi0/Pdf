@@ -554,8 +554,31 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         // toujours relue sur la page actuelle (le site a pu changer de vidéo sans recharger)
         var r = EpisodeResolver.ParseSeries(await _browser.CoreWebView2.ExecuteScriptAsync(EpisodeResolver.SeriesJs), page);
         if (r.Items.Count < 2 && _detectedUrl == page) r = _detected;
+        if (r.Items.Count < 2)
         {
-            if (r.Items.Count < 2) { _header.SetStatus("Aucune liste d'épisodes sur cette page (ouvre la page de la série)", Theme.Red); return; }
+            // page d'un seul épisode : on va chercher la page de la série qu'elle indique, puis on relit
+            string parent = "";
+            try { parent = System.Text.Json.JsonSerializer.Deserialize<string>(await _browser.CoreWebView2.ExecuteScriptAsync(EpisodeResolver.SeriesPageJs)) ?? ""; } catch { }
+            if (parent.StartsWith("http"))
+            {
+                _header.SetStatus("Ouverture de la page de la série…", Theme.Orange);
+                var done = new TaskCompletionSource<bool>();
+                void OnDone(object? _, Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs e) => done.TrySetResult(e.IsSuccess);
+                _browser.CoreWebView2.NavigationCompleted += OnDone;
+                try { _browser.CoreWebView2.Navigate(parent); await Task.WhenAny(done.Task, Task.Delay(20000)); }
+                finally { _browser.CoreWebView2.NavigationCompleted -= OnDone; }
+                foreach (int wait in new[] { 2000, 3000, 4000 })
+                {
+                    await Task.Delay(wait);
+                    string pp = _browser.Source?.ToString() ?? parent;
+                    var r2 = EpisodeResolver.ParseSeries(await _browser.CoreWebView2.ExecuteScriptAsync(EpisodeResolver.SeriesJs), pp);
+                    if (r2.Items.Count >= Math.Max(1, r.Items.Count)) { r = r2; page = pp; }
+                    if (r.Items.Count >= 2) break;
+                }
+            }
+        }
+        {
+            if (r.Items.Count < 1) { _header.SetStatus("Aucune liste d'épisodes sur cette page (ouvre la page de la série)", Theme.Red); return; }
             _detected = r; _detectedUrl = page;
         }
         double? cur = UrlTools.Episode(page);

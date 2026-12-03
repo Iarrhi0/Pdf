@@ -48,6 +48,11 @@ document.querySelectorAll('body *').forEach(function(e){if(e.children.length>2||
 if(list.some(function(o){return o.contains(e)||e.contains(o);}))return;list.push(e);});}
 if(n<0)return JSON.stringify({count:list.length});if(!list[n])return '';var e=list[n];e.scrollIntoView({block:'center'});var r=e.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2,name:(e.innerText||'').trim()});})";
 
+    /// <summary>Lien vers la page de la série depuis la page d'un épisode (« nom-1 » → « …/series/nom »).</summary>
+    public const string SeriesPageJs = @"(function(){var p=location.pathname.replace(/\/+$/,'');var last=p.split('/').pop().replace(/\.(html?|php)$/i,'');var stem=last.replace(/[-_]*(episode|ep|e)?[-_]*\d+$/i,'').toLowerCase();if(stem.length<3)return '';var best='',alt='';
+document.querySelectorAll('a[href]').forEach(function(a){var u;try{u=new URL(a.href);}catch(e){return;}if(u.hostname!==location.hostname)return;var q=u.pathname.replace(/\/+$/,'');if(q===p||q.indexOf(p+'/')===0)return;var l=q.split('/').pop().replace(/\.(html?|php)$/i,'').toLowerCase();
+if(l===stem){if(!best)best=u.href;}else if(/\/(series|serie|anime|show|shows|tv|catalogue|watch)\//i.test(q)&&l.indexOf(stem.slice(0,12))===0&&!/\d+$/.test(l)){if(!alt)alt=u.href;}});return best||alt;})()";
+
     private const string FramesSigJs = @"(function(){var a=[];document.querySelectorAll('iframe,video,source').forEach(function(f){a.push(f.src||f.currentSrc||'');});var act=document.querySelector('.active,.selected,[aria-selected=true],[aria-current]');return a.join('|')+'#'+(act?(act.innerText||'').trim().slice(0,30):'');})()";
 
     private const string PlayerRectJs = @"(function(){var best=null,a=0;document.querySelectorAll('iframe,video').forEach(function(e){var r=e.getBoundingClientRect();var s=r.width*r.height;if(s>a&&r.width>200&&r.height>120){a=s;best=e;}});
@@ -502,6 +507,9 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
             bool seriesLike = best.Count >= 2 && gstem.Length > 2 && best.All(x => Stem(x.Url) == gstem)
                               && (gstem == stem || best.All(x => Regex.IsMatch(x.Title, @"\b(ep|épisode|episode)\b", RegexOptions.IgnoreCase)));
             int need = seriesLike ? 2 : 3;
+            // série d'un seul épisode (« 1 of 1 ») : la liste qui porte le nom de la page suffit
+            var own = groups.Select(g => g.ToList()).FirstOrDefault(g => stem.Length > 2 && g.All(x => Stem(x.Url) == stem));
+            if (best.Select(x => x.Number).Distinct().Count() < need && own != null && own.Count >= 1) { best = own; need = 1; }
             if (best.Select(x => x.Number).Distinct().Count() < need && doc.RootElement.TryGetProperty("buttons", out var btns))
             {
                 // épisodes affichés en boutons (sans lien) : un élément par bouton, regroupés par liste (VF, VOSTFR…)
