@@ -48,10 +48,20 @@ public sealed class AdBlocker
         _domains = set;
     }
 
+    /// <summary>Jamais bloqués : les briques des lecteurs vidéo (sans elles, la vidéo ne démarre pas du tout).</summary>
+    private static readonly string[] PlayerAllow =
+    {
+        "jwplayer.com", "jwpsrv.com", "jwpcdn.com", "jwplatform.com", "jwpltx.com",
+        "zencdn.net", "plyr.io", "fluidplayer.com", "flowplayer.com", "flowplayer.org", "dplayer.js.org",
+        "jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com", "bitmovin.com", "theoplayer.com", "videojs.com",
+        "googlevideo.com", "ytimg.com", "akamaihd.net", "akamaized.net", "cloudfront.net", "b-cdn.net", "bunnycdn.com"
+    };
+
     public bool IsBlocked(string host)
     {
         if (string.IsNullOrEmpty(host)) return false;
         string h = host.ToLowerInvariant();
+        foreach (var a in PlayerAllow) if (h == a || h.EndsWith("." + a)) return false;
         while (true)
         {
             if (_domains.Contains(h)) return true;
