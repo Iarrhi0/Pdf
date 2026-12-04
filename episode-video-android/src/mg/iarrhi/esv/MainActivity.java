@@ -467,6 +467,7 @@ public final class MainActivity extends Activity {
             }
 
             @Override public void onPageFinished(WebView v, String u) {
+                rememberSite(u);
                 t.url = u;
                 t.title = v.getTitle() == null || v.getTitle().isEmpty() ? Esv.host(u) : v.getTitle();
                 detectLater(t, u);
@@ -668,6 +669,19 @@ public final class MainActivity extends Activity {
         List<String[]> l = favs();
         if (l.isEmpty()) c.addView(Esv.text(this, "Ouvre un site puis touche ☆ en haut pour l'ajouter ici.", 13, Esv.SUB, false));
         for (String[] f : l) c.addView(siteRow(f[0], f[1], true));
+        TextView paste = Esv.button(this, "📋  Coller mes sites (liste d'adresses)", Esv.CARD2);
+        paste.setTextSize(14);
+        paste.setOnClickListener(v -> pasteSites());
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
+        pp.setMargins(0, Esv.dp(10), 0, 0);
+        c.addView(paste, pp);
+        List<String> rec = recents();
+        if (!rec.isEmpty()) {
+            TextView rh = Esv.text(this, "🕘 Sites récents", 16, Esv.TEXT, true);
+            rh.setPadding(0, Esv.dp(22), 0, Esv.dp(6));
+            c.addView(rh);
+            for (String u : rec) c.addView(siteRow(Esv.host(u), u, false));
+        }
         TextView ph = Esv.text(this, "Sites gratuits et légaux", 16, Esv.TEXT, true);
         ph.setPadding(0, Esv.dp(22), 0, Esv.dp(6));
         c.addView(ph);
@@ -675,6 +689,52 @@ public final class MainActivity extends Activity {
                 {"Arte", "https://www.arte.tv/fr/"}, {"Google Vidéos", "https://www.google.com/search?tbm=vid&q=anime"}};
         for (String[] f : pre) c.addView(siteRow(f[0], f[1], false));
         return homeView;
+    }
+
+    private List<String> recents() {
+        List<String> l = new ArrayList<>();
+        try { JSONArray a = new JSONArray(Esv.prefs().getString("recents", "[]")); for (int i = 0; i < a.length(); i++) l.add(a.getString(i)); } catch (Exception ignored) {}
+        return l;
+    }
+
+    /** Chaque site ouvert reste sur l'accueil (les 12 derniers), sans rien faire. */
+    private void rememberSite(String u) {
+        if (u == null || !u.startsWith("http") || u.contains("google.") || u.contains("duckduckgo.")) return;
+        Uri x = Uri.parse(u);
+        String site = x.getScheme() + "://" + x.getHost() + "/";
+        List<String> l = recents();
+        l.remove(site);
+        l.add(0, site);
+        while (l.size() > 12) l.remove(l.size() - 1);
+        JSONArray a = new JSONArray();
+        for (String s : l) a.put(s);
+        Esv.prefs().edit().putString("recents", a.toString()).apply();
+    }
+
+    /** Colle une liste d'adresses (une par ligne, ou séparées par des espaces) → toutes dans « Mes sites ». */
+    private void pasteSites() {
+        EditText in = new EditText(this);
+        in.setHint("https://site1…\nsite2.com…");
+        in.setMinLines(4);
+        try {
+            ClipData cd = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip();
+            if (cd != null && cd.getItemCount() > 0 && cd.getItemAt(0).getText() != null) in.setText(cd.getItemAt(0).getText());
+        } catch (Exception ignored) {}
+        new AlertDialog.Builder(this).setTitle("Coller mes sites").setView(in).setPositiveButton("Ajouter", (d, w) -> {
+            List<String[]> l = favs();
+            int n = 0;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)(https?://)?((?:[a-z0-9-]+\\.)+[a-z]{2,})(/[^\\s]*)?").matcher(in.getText().toString());
+            while (m.find()) {
+                String host = m.group(2).toLowerCase(Locale.ROOT);
+                String site = "https://" + host + "/";
+                boolean has = false;
+                for (String[] f : l) if (Esv.host(f[1]).equals(host.replace("www.", ""))) has = true;
+                if (!has) { l.add(new String[]{host.replace("www.", ""), site}); n++; }
+            }
+            saveFavs(l);
+            toast(n + " site(s) ajouté(s)");
+            if (cur != null && cur.home) show(cur);
+        }).setNegativeButton("Annuler", null).show();
     }
 
     private View siteRow(String name, String url, boolean mine) {
