@@ -1,93 +1,92 @@
-[13:10:56] VU: hls http://127.0.0.1:8765/ad/index.m3u8
-[13:10:58] PAGE: page préparée : http://127.0.0.1:8765/index.html
-[13:10:59] PAGE: page préparée : http://127.0.0.1:8765/index.html
-[13:11:01] TOUCHER: 42,567 → DIV#.name
-[13:11:01] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
-[13:11:02] TOUCHER: 42,607 → DIV#.name
-[13:11:02] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
-[13:11:03] TOUCHER: 42,567 → DIV#.name
-[13:11:03] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
-[13:11:04] TOUCHER: 42,607 → DIV#.name
-[13:11:04] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
-[13:11:04] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
-[13:11:05] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
-[13:11:07] TOUCHER: 47,125 → LI#.
-[13:11:07] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
-[13:11:07] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
-[13:11:08] TOUCHER: 47,125 → LI#.
-[13:11:08] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
-[13:11:08] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
-[13:11:09] TOUCHER: 47,125 → LI#.
-[13:11:09] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
-[13:11:10] TOUCHER: 47,125 → LI#.
-[13:11:10] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
-[13:11:11] TOUCHER: 330,338 → IFRAME#.
-[13:11:12] TOUCHER: 330,338 → IFRAME#.
-[13:11:13] TOUCHER: coin du lecteur (Skip ?)
-[13:11:14] TOUCHER: coin du lecteur (Skip ?)
-[13:11:15] TOUCHER: 330,338 → IFRAME#.
-[13:11:16] TOUCHER: 330,338 → IFRAME#.
-[13:11:19] TOUCHER: coin du lecteur (Skip ?)
-[13:11:20] TOUCHER: coin du lecteur (Skip ?)
-[13:11:21] TOUCHER: 330,338 → IFRAME#.
-[13:11:22] TOUCHER: 330,338 → IFRAME#.
-[13:11:26] TOUCHER: coin du lecteur (Skip ?)
-[13:11:27] TOUCHER: coin du lecteur (Skip ?)
-[13:11:28] TOUCHER: 330,338 → IFRAME#.
-[13:11:29] TOUCHER: 330,338 → IFRAME#.
-[13:11:32] TOUCHER: coin du lecteur (Skip ?)
-[13:11:33] TOUCHER: coin du lecteur (Skip ?)
-[13:11:34] RESOLVE: http://127.0.0.1:8765/index.html : rien sur ce lecteur après 25 s → lecteur suivant
-[13:11:34] TOUCHER: 125,125 → LI#.
-[13:11:34] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=1
-[13:11:34] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
-[13:11:35] RESOLVE: http://127.0.0.1:8765/index.html : rien sur ce lecteur après 25 s → lecteur suivant
-[13:11:35] TOUCHER: 125,125 → LI#.
-[13:11:35] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=2
-[13:11:35] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
-[13:11:38] TOUCHER: 330,338 → IFRAME#.
-[13:11:38] VU: mp4 http://127.0.0.1:8765/ad/pub.mp4
-[13:11:39] TOUCHER: 330,338 → IFRAME#.
-[13:11:40] TOUCHER: coin du lecteur (Skip ?)
-[13:11:41] TOUCHER: coin du lecteur (Skip ?)
-[13:11:42] RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
-[13:11:42] TOUCHER: 594,199 → IFRAME#.
-[13:11:42] VU: hls http://127.0.0.1:8765/ep1/master.m3u8
-[13:11:42] VU: hls http://127.0.0.1:8765/ep1/index.m3u8
-[13:11:42] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-[13:11:43] RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
-[13:11:43] TOUCHER: 594,199 → IFRAME#.
-[13:11:43] VU: hls http://127.0.0.1:8765/ep2/master.m3u8
-[13:11:43] VU: hls http://127.0.0.1:8765/ep2/index.m3u8
-[13:11:43] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-[13:11:54] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 3 flux vus
-[13:11:54] PAGE: page préparée : http://127.0.0.1:8765/index.html
-[13:11:55] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
-[13:11:56] DL: Les Testons - Saison 1 Episode 1 : fichier 2 Mo, 90 s, hls http://127.0.0.1:8765/ep1/master.m3u8
-[13:11:56] DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 01.mp4|content://media/external/downloads/14
-[13:11:57] DL: Les Testons - Saison 1 Episode 2 : fichier 2 Mo, 95 s, hls http://127.0.0.1:8765/ep2/master.m3u8
-[13:11:57] DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 02.mp4|content://media/external/downloads/15
-[13:11:57] TOUCHER: 42,648 → DIV#.name
-[13:11:57] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
-[13:11:59] TOUCHER: 42,648 → DIV#.name
-[13:11:59] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=3
-[13:12:01] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
-[13:12:03] TOUCHER: 125,125 → LI#.
-[13:12:04] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=3
-[13:12:04] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
-[13:12:07] TOUCHER: 330,338 → IFRAME#.
-[13:12:09] TOUCHER: coin du lecteur (Skip ?)
-[13:12:11] RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
-[13:12:11] TOUCHER: 594,199 → IFRAME#.
-[13:12:12] PAGE: page préparée : http://127.0.0.1:8765/popvid.html?ep=3
-[13:12:12] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-[13:12:12] RESOLVE: 2e fenêtre du même site → ouverte à la place de la page : http://127.0.0.1:8765/popvid.html?ep=3
-[13:12:12] PAGE: page préparée : http://127.0.0.1:8765/popvid.html?ep=3
-[13:12:12] TOUCHER: 330,338 → IFRAME#.
-[13:12:12] VU: hls http://127.0.0.1:8765/ep3/master.m3u8
-[13:12:12] VU: hls http://127.0.0.1:8765/ep3/index.m3u8
-[13:12:24] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
-[13:12:25] DL: Les Testons - Saison 1 Episode 3 : fichier 3 Mo, 100 s, hls http://127.0.0.1:8765/ep3/master.m3u8
-[13:12:25] DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 03.mp4|content://media/external/downloads/16
-[13:12:37] SERIE: liste complétée par bloc : 2 → 3
-[13:12:46] SERIE: liste complétée par bloc : 2 → 3
+[13:23:40] VU: hls http://127.0.0.1:8765/ad/index.m3u8
+[13:23:42] PAGE: page préparée : http://127.0.0.1:8765/index.html
+[13:23:43] PAGE: page préparée : http://127.0.0.1:8765/index.html
+[13:23:45] TOUCHER: 42,567 → DIV#.name
+[13:23:45] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[13:23:46] TOUCHER: 42,607 → DIV#.name
+[13:23:46] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[13:23:47] TOUCHER: 42,567 → DIV#.name
+[13:23:47] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
+[13:23:48] TOUCHER: 42,607 → DIV#.name
+[13:23:48] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
+[13:23:49] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+[13:23:49] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+[13:23:51] TOUCHER: 47,125 → LI#.
+[13:23:51] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
+[13:23:51] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[13:23:52] TOUCHER: 47,125 → LI#.
+[13:23:52] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
+[13:23:52] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[13:23:53] TOUCHER: 47,125 → LI#.
+[13:23:53] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
+[13:23:53] TOUCHER: 47,125 → LI#.
+[13:23:53] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
+[13:23:55] TOUCHER: 330,338 → IFRAME#.
+[13:23:56] TOUCHER: 330,338 → IFRAME#.
+[13:23:57] TOUCHER: coin du lecteur (Skip ?)
+[13:23:58] TOUCHER: coin du lecteur (Skip ?)
+[13:23:59] TOUCHER: 330,338 → IFRAME#.
+[13:24:00] TOUCHER: 330,338 → IFRAME#.
+[13:24:03] TOUCHER: coin du lecteur (Skip ?)
+[13:24:04] TOUCHER: coin du lecteur (Skip ?)
+[13:24:06] TOUCHER: 330,338 → IFRAME#.
+[13:24:06] TOUCHER: 330,338 → IFRAME#.
+[13:24:10] TOUCHER: coin du lecteur (Skip ?)
+[13:24:10] TOUCHER: coin du lecteur (Skip ?)
+[13:24:12] TOUCHER: 330,338 → IFRAME#.
+[13:24:13] TOUCHER: 330,338 → IFRAME#.
+[13:24:16] TOUCHER: coin du lecteur (Skip ?)
+[13:24:17] TOUCHER: coin du lecteur (Skip ?)
+[13:24:18] RESOLVE: http://127.0.0.1:8765/index.html : rien sur ce lecteur après 25 s → lecteur suivant
+[13:24:18] TOUCHER: 125,125 → LI#.
+[13:24:18] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=1
+[13:24:18] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[13:24:19] RESOLVE: http://127.0.0.1:8765/index.html : rien sur ce lecteur après 25 s → lecteur suivant
+[13:24:19] TOUCHER: 125,125 → LI#.
+[13:24:19] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=2
+[13:24:19] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[13:24:22] TOUCHER: 330,338 → IFRAME#.
+[13:24:22] VU: mp4 http://127.0.0.1:8765/ad/pub.mp4
+[13:24:22] TOUCHER: 330,338 → IFRAME#.
+[13:24:24] TOUCHER: coin du lecteur (Skip ?)
+[13:24:25] TOUCHER: coin du lecteur (Skip ?)
+[13:24:26] RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
+[13:24:26] TOUCHER: 594,199 → IFRAME#.
+[13:24:26] VU: hls http://127.0.0.1:8765/ep1/master.m3u8
+[13:24:26] VU: hls http://127.0.0.1:8765/ep1/index.m3u8
+[13:24:26] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+[13:24:26] RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
+[13:24:27] TOUCHER: 594,199 → IFRAME#.
+[13:24:27] VU: hls http://127.0.0.1:8765/ep2/master.m3u8
+[13:24:27] VU: hls http://127.0.0.1:8765/ep2/index.m3u8
+[13:24:27] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+[13:24:38] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 3 flux vus
+[13:24:38] PAGE: page préparée : http://127.0.0.1:8765/index.html
+[13:24:39] DL: Les Testons - Saison 1 Episode 1 : fichier 2 Mo, 90 s, hls http://127.0.0.1:8765/ep1/master.m3u8
+[13:24:39] DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 01.mp4|content://media/external/downloads/14
+[13:24:39] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
+[13:24:39] DL: Les Testons - Saison 1 Episode 2 : fichier 2 Mo, 95 s, hls http://127.0.0.1:8765/ep2/master.m3u8
+[13:24:39] DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 02.mp4|content://media/external/downloads/15
+[13:24:41] TOUCHER: 42,648 → DIV#.name
+[13:24:41] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[13:24:43] TOUCHER: 42,648 → DIV#.name
+[13:24:43] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=3
+[13:24:45] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+[13:24:47] TOUCHER: 125,125 → LI#.
+[13:24:47] PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=3
+[13:24:48] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[13:24:51] TOUCHER: 330,338 → IFRAME#.
+[13:24:54] TOUCHER: coin du lecteur (Skip ?)
+[13:24:55] RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
+[13:24:56] TOUCHER: 594,199 → IFRAME#.
+[13:24:56] PAGE: page préparée : http://127.0.0.1:8765/popvid.html?ep=3
+[13:24:56] RESOLVE: 2e fenêtre du même site → ouverte à la place de la page : http://127.0.0.1:8765/popvid.html?ep=3
+[13:24:56] PAGE: page préparée : http://127.0.0.1:8765/popvid.html?ep=3
+[13:24:56] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+[13:24:56] VU: hls http://127.0.0.1:8765/ep3/master.m3u8
+[13:24:56] VU: hls http://127.0.0.1:8765/ep3/index.m3u8
+[13:25:08] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
+[13:25:08] DL: Les Testons - Saison 1 Episode 3 : fichier 3 Mo, 100 s, hls http://127.0.0.1:8765/ep3/master.m3u8
+[13:25:09] DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 03.mp4|content://media/external/downloads/16
+[13:25:21] SERIE: liste complétée par bloc : 2 → 3
+[13:25:30] SERIE: liste complétée par bloc : 2 → 3
