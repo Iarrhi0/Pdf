@@ -33,12 +33,59 @@ public sealed class AdCatchWindow : Form
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8, 6, 8, 6), BackColor = Theme.Surface, WrapContents = false };
         _info = Ui.Label("", Theme.Small, Theme.Muted); _info.AutoSize = true; _info.Margin = new Padding(0, 8, 10, 0);
         var open = new ModernButton("Ce n'était pas une pub : ouvrir ici", Glyph.Go, Theme.Surface3, 30) { Font = Theme.Small };
-        open.Click += (_, _) => { if (_last.Length > 0) OpenInMain?.Invoke(_last); Hide(); };
+        open.Click += (_, _) => { if (_last.Length > 0) OpenInMain?.Invoke(_last); AutoClose(); };
         var close = new ModernButton("Fermer", Glyph.Clear, Theme.Red, 30) { Font = Theme.Small };
-        close.Click += (_, _) => Hide();
+        close.Click += (_, _) => AutoClose();
         bar.Controls.Add(close); bar.Controls.Add(open); bar.Controls.Add(_info);
         Controls.Add(_view); Controls.Add(bar);
-        FormClosing += (_, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
+        FormClosing += (_, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; AutoClose(); } };
+        _auto.Tick += (_, _) => { if (!Bounds.Contains(Cursor.Position)) AutoClose(); }; // se ferme toute seule (sauf si la souris est dessus)
+    }
+
+    private readonly System.Windows.Forms.Timer _auto = new() { Interval = 5000 };
+    private WebView2? _popup;
+
+    /// <summary>Fenêtre de pub ouverte par la page (window.open) : on lui donne une vraie fenêtre — le site croit qu'elle s'est ouverte
+    /// et laisse la vidéo démarrer — puis on la ferme toute seule après quelques secondes.</summary>
+    public async Task AcceptPopupAsync(Form owner, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        var def = e.GetDeferral();
+        try
+        {
+            _count++; _last = e.Uri;
+            _info.Text = $"{_count} pub(s) fermée(s) automatiquement";
+            Place(owner);
+            _popup?.Dispose();
+            _popup = new WebView2 { Dock = DockStyle.Fill };
+            Controls.Add(_popup); _popup.BringToFront(); _view.Visible = false;
+            await _popup.EnsureCoreWebView2Async(_env);
+            _popup.CoreWebView2.IsMuted = true;
+            _popup.CoreWebView2.NewWindowRequested += (_, x) => x.Handled = true;
+            e.NewWindow = _popup.CoreWebView2;
+            e.Handled = true;
+        }
+        catch { e.Handled = true; }
+        finally { def.Complete(); }
+        RestartAuto();
+    }
+
+    private void Place(Form owner)
+    {
+        if (Visible) return;
+        var b = owner.Bounds;
+        Location = new Point(Math.Max(0, b.Right - Width - 20), Math.Max(0, b.Bottom - Height - 40));
+        Show(owner);
+    }
+
+    private void RestartAuto() { _auto.Stop(); _auto.Start(); }
+
+    private void AutoClose()
+    {
+        _auto.Stop();
+        try { _popup?.Dispose(); _popup = null; } catch { }
+        _view.Visible = true;
+        try { _view.CoreWebView2?.Navigate("about:blank"); } catch { }
+        Hide();
     }
 
     protected override bool ShowWithoutActivation => true; // ne vole pas le clavier / la souris à la fenêtre principale
@@ -47,13 +94,9 @@ public sealed class AdCatchWindow : Form
     {
         _count++; _last = url;
         string host = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : url;
-        _info.Text = $"{_count} pub(s) • {host}";
-        if (!Visible)
-        {
-            var b = owner.Bounds;
-            Location = new Point(Math.Max(0, b.Right - Width - 20), Math.Max(0, b.Bottom - Height - 40));
-            Show(owner);
-        }
+        _info.Text = $"{_count} pub(s) • {host} • fermeture auto";
+        Place(owner);
+        RestartAuto();
         try
         {
             if (!_ready)

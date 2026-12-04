@@ -146,7 +146,24 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             core.IsMuted = true;
             core.Settings.AreDevToolsEnabled = true; // nécessaire aux vrais clics (protocole DevTools)
             core.Settings.AreDefaultScriptDialogsEnabled = false;
-            core.NewWindowRequested += (_, e) => e.Handled = true;
+            core.NewWindowRequested += async (_, e) =>
+            {
+                // fenêtre de pub : on l'ouvre en cachette (le site croit qu'elle s'est ouverte) puis on la ferme après 4 s
+                var def = e.GetDeferral();
+                WebView2? sink = null;
+                try
+                {
+                    sink = new WebView2 { Size = new Size(400, 300), Location = new Point(0, 0) };
+                    _host!.Controls.Add(sink);
+                    await sink.EnsureCoreWebView2Async(_env);
+                    sink.CoreWebView2.IsMuted = true;
+                    sink.CoreWebView2.NewWindowRequested += (_, x) => x.Handled = true;
+                    e.NewWindow = sink.CoreWebView2;
+                }
+                catch { e.Handled = true; }
+                finally { def.Complete(); }
+                if (sink != null) { await Task.Delay(4000); try { sink.Dispose(); } catch { } }
+            };
             slot.Sniffer.Attach(core);
             if (ads != null) ads.Attach(core, _env);
             var sl = slot;

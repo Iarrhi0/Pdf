@@ -13,8 +13,17 @@ public sealed class MediaInfo
     public long Size { get; set; }
     public DateTime FoundAt { get; set; } = DateTime.Now;
 
+    public double Seconds { get; set; }
+    public bool SizeEstimated { get; set; }
+    public bool Checked { get; set; }
+    /// <summary>Vérifiée et assez longue pour être un vrai épisode (pas une pub).</summary>
+    public bool LooksReal => Checked && (Seconds >= 60 || Seconds <= 0 && Size > 15_000_000);
+
     public string Label => (Kind switch { MediaKind.Hls => "HLS", MediaKind.Dash => "DASH", _ => "MP4" })
-                           + (Height > 0 ? $" {Height}p" : "") + (Size > 0 ? $" • {Size / 1048576.0:0} Mo" : "");
+                           + (Height > 0 ? $" {Height}p" : "")
+                           + (Seconds > 0 ? $" • {(int)(Seconds / 60)}:{(int)(Seconds % 60):00}" : "")
+                           + (Size > 0 ? $" • {(SizeEstimated ? "≈" : "")}{(Size >= 1_073_741_824 ? $"{Size / 1073741824.0:0.0} Go" : $"{Size / 1048576.0:0} Mo")}" : "")
+                           + (Checked ? (Seconds > 0 && Seconds < 60 ? " • pub ?" : " ✓") : " • vérification…");
 }
 
 /// <summary>Épisode trouvé sur la page d'une série.</summary>

@@ -52,6 +52,7 @@ public sealed class MainForm : ThemedForm
     private DownloadManager? _downloads;
     private CoreWebView2Environment? _env;
     private AdCatchWindow? _adWin;
+    private readonly Tools _checkTools = new();
     private bool _trustedNav;
     private bool _closing, _refreshPending, _busy;
     private long _lastBytes; private DateTime _lastSample = DateTime.Now; private double _speed;
@@ -259,8 +260,13 @@ public sealed class MainForm : ThemedForm
                 if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var u)) return;
                 string cur = (_browser.Source?.Host ?? "").Replace("www.", "");
                 if (!_ads.IsBlocked(u.Host) && cur.Length > 0 && u.Host.EndsWith(cur, StringComparison.OrdinalIgnoreCase)) { _trustedNav = true; core.Navigate(u.AbsoluteUri); }
-                else if (_settings.BlockRedirects && _env != null && !_ads.IsBlocked(u.Host))
-                    BeginInvoke(new Action(async () => { if (_adWin == null) { _adWin = new AdCatchWindow(_env); _adWin.OpenInMain += x => { _trustedNav = true; _browser.CoreWebView2?.Navigate(x); }; } await _adWin.CatchAsync(this, u.AbsoluteUri); }));
+                else if (_settings.BlockRedirects && _env != null)
+                {
+                    // la pub s'ouvre pour de vrai (le site est content et laisse la vidéo jouer), puis se ferme toute seule
+                    e.Handled = false;
+                    if (_adWin == null) { _adWin = new AdCatchWindow(_env); _adWin.OpenInMain += x => { _trustedNav = true; _browser.CoreWebView2?.Navigate(x); }; }
+                    _ = _adWin.AcceptPopupAsync(this, e);
+                }
             };
             core.SourceChanged += (_, e) => BeginInvoke(new Action(async () =>
             {
@@ -524,10 +530,15 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
     private void UpdateCapture()
     {
         var list = _sniffer.Snapshot();
+        // chaque vidéo vue est vérifiée (durée, taille) ; les pubs courtes sont écartées du choix
+        string ua = _browser.CoreWebView2?.Settings.UserAgent ?? "";
+        foreach (var m in list.Where(x => !x.Checked).Take(6))
+            _ = Task.Run(async () => { if (await MediaCheck.RunAsync(m, ua, _checkTools)) BeginInvoke(new Action(UpdateCapture)); });
+        var real = list.Where(x => !x.Checked || x.LooksReal).ToList();
         _capture.Visible = list.Count > 0;
         if (list.Count > 0)
         {
-            var best = MediaSniffer.Pick(list, Quality);
+            var best = list.Where(x => x.LooksReal).OrderByDescending(x => x.Seconds).ThenByDescending(x => x.Size).FirstOrDefault() ?? MediaSniffer.Pick(real.Count > 0 ? real : list, Quality);
             _capture.Text = $"Télécharger cette vidéo • {best?.Label}";
             _capture.Location = new Point(_capture.Parent!.Width - _capture.Width - 18, 14);
             _capture.BringToFront();
@@ -551,7 +562,8 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         string page = _browser.Source?.ToString() ?? "";
         if (!page.StartsWith("http")) { _header.SetStatus("Ouvre d'abord la page d'une vidéo", Theme.Orange); return; }
         var seen = _sniffer.Snapshot();
-        var media = chosen ?? MediaSniffer.Pick(seen, Quality);
+        var media = chosen ?? seen.Where(x => x.LooksReal).OrderByDescending(x => x.Seconds).ThenByDescending(x => x.Size).FirstOrDefault()
+                    ?? MediaSniffer.Pick(seen.Any(x => !x.Checked || x.LooksReal) ? seen.Where(x => !x.Checked || x.LooksReal).ToList() : seen, Quality);
         var (series, title, n) = PageInfo();
         var alternates = chosen != null ? new List<string>() : seen.Where(m => m.Url != media?.Url).Select(m => m.Url).ToList();
         int added = _downloads.Add(new[] { (page, series, title, n, media, alternates, "") }, Quality);
@@ -563,7 +575,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         var m = DarkMenuRenderer.Create();
         var list = _sniffer.Snapshot();
         if (list.Count == 0) m.Items.Add(new ToolStripMenuItem("Aucune vidéo détectée : lance la lecture") { Enabled = false });
-        foreach (var x in list) { var it = x; m.Items.Add(new ToolStripMenuItem(it.Label + "  —  " + (it.Url.Length > 70 ? it.Url[..69] + "…" : it.Url), null, (_, _) => DownloadCurrent(it))); }
+        foreach (var x in list.OrderByDescending(v => v.LooksReal).ThenByDescending(v => v.Seconds).ThenByDescending(v => v.Size)) { var it = x; string host = Uri.TryCreate(it.Url, UriKind.Absolute, out var hu) ? hu.Host : ""; m.Items.Add(new ToolStripMenuItem(it.Label + "  —  " + host, null, (_, _) => DownloadCurrent(it))); }
         m.Show(anchor, new Point(0, anchor.Height));
     }
 
@@ -757,7 +769,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         if (secs >= 0.5) { long b = _downloads.TotalBytes; _speed = _speed * 0.5 + (b - _lastBytes) / secs * 0.5; _lastBytes = b; _lastSample = DateTime.Now; }
         var cpu = _cpu.Sample();
         _footerLeft.Text = $"↓ {Theme.FormatBytes(_speed)}/s{(_settings.SpeedLimitKBps > 0 ? $" (limite {_settings.SpeedLimitKBps} Ko/s)" : "")}   •   Reçu : {Theme.FormatBytes(_downloads.TotalBytes)}   •   {act}/{_settings.MaxParallel} actifs   •   Pubs bloquées : {_ads.Blocked:N0}";
-        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V2.0 (04/12) By Iarrhi";
+        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V2.1 (04/12) By Iarrhi";
         Text = act > 0 ? $"Episode Search Video — {act} en cours" : "Episode Search Video";
         Detail();
     }
