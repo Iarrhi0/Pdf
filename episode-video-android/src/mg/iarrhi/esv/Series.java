@@ -268,7 +268,7 @@ public final class Series {
             for (int i = 0; i < btns.length(); i++) {
                 JSONObject o = btns.optJSONObject(i);
                 Ep e = new Ep();
-                e.n = o.optDouble("n"); e.title = o.optString("t"); e.url = pageUrl; e.series = series;
+                e.n = o.optDouble("n"); e.title = o.optString("t").trim().matches("\\d+") ? "Épisode " + fmt(o.optDouble("n")) : o.optString("t"); e.url = pageUrl; e.series = series;
                 e.clickRef = o.optInt("g") + ":" + o.optInt("i"); e.group = o.optString("l", "").trim();
                 String g = String.valueOf(o.optInt("g"));
                 if (!byG.containsKey(g)) byG.put(g, new ArrayList<>());
