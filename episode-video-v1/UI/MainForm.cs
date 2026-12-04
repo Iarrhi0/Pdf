@@ -247,7 +247,7 @@ public sealed class MainForm : ThemedForm
             try { CoreWebView2Environment.GetAvailableBrowserVersionString(); }
             catch { MessageBox.Show(this, "Microsoft Edge WebView2 Runtime est absent. Installe-le puis relance.", "WebView2", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             _env = await CoreWebView2Environment.CreateAsync(null, AppPaths.WebViewData,
-                new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-backgrounding-occluded-windows --disable-renderer-backgrounding"));
+                new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling --disable-features=CalculateNativeWinOcclusion"));
             await _browser.EnsureCoreWebView2Async(_env);
             var core = _browser.CoreWebView2;
             core.Settings.IsStatusBarEnabled = false;
@@ -550,6 +550,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         if (list.Count > 0)
         {
             var best = list.Where(x => x.LooksReal).OrderByDescending(x => x.Seconds).ThenByDescending(x => x.Size).FirstOrDefault() ?? MediaSniffer.Pick(real.Count > 0 ? real : list, Quality);
+            if (best != null && best.LooksReal) Recipes.Learn(_browser.Source?.ToString() ?? "", best); // on retient d'où vient la vraie vidéo
             _capture.Text = $"Télécharger cette vidéo • {best?.Label}";
             _capture.Location = new Point(_capture.Parent!.Width - _capture.Width - 18, 14);
             _capture.BringToFront();

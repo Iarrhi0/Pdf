@@ -30,9 +30,19 @@ document.querySelectorAll('.jw-skip,.videoAdUiSkipButton,.ytp-ad-skip-button,.vj
 document.querySelectorAll('video').forEach(function(v){try{var ad=(v.closest('[class*=""ad-""],[class*=""-ad""],[class*=""ads""],[class*=""preroll""],[class*=""vast""],[id*=""ad""]')||/vast|preroll|\/ads?\//i.test(v.currentSrc||''));if(ad&&isFinite(v.duration)&&v.duration>0&&v.duration<900)v.currentTime=v.duration-0.05;}catch(e){}});
 }catch(e){}})();";
 
+    /// <summary>La page (et ses iframes) se croit toujours affichée et active : sinon les lecteurs ne démarrent pas dans les fenêtres de travail cachées.</summary>
+    public const string VisibleJs = @"(function(){try{var D=Document.prototype;
+Object.defineProperty(D,'hidden',{get:function(){return false;},configurable:true});
+Object.defineProperty(D,'webkitHidden',{get:function(){return false;},configurable:true});
+Object.defineProperty(D,'visibilityState',{get:function(){return 'visible';},configurable:true});
+Object.defineProperty(D,'webkitVisibilityState',{get:function(){return 'visible';},configurable:true});
+D.hasFocus=function(){return true;};
+var ae=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(t,f,o){if(t==='visibilitychange'||t==='webkitvisibilitychange'||(t==='blur'||t==='pagehide')&&this===window)return;return ae.call(this,t,f,o);};
+}catch(e){}})();";
+
     /// <summary>Bouton « Skip / Passer la pub » visible (pour un vrai clic) — sinon chaîne vide.</summary>
     public const string SkipRectJs = @"(function(){var rx=/^\s*(skip( ad| ads)?|passer( la pub| l'annonce)?|ignorer( la pub| l'annonce)?|skip\s*[>»›]+|fermer la pub|close ad)\s*[>»›]*\s*$/i;
-var all=[].slice.call(document.querySelectorAll('button,a,div,span,.jw-skip,[class*=skip]'));for(var i=0;i<all.length;i++){var b=all[i];if(b.children.length>3)continue;var t=(b.innerText||'').trim();if(!(rx.test(t)||(/skip/i.test(b.className||'')&&t.length<25&&!/\d/.test(t))))continue;var r=b.getBoundingClientRect();if(r.width<8||r.height<8)continue;return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2});}return '';})()";
+var all=[].slice.call(document.querySelectorAll('button,a,div,span,.jw-skip,[class*=skip]'));for(var i=0;i<all.length;i++){var b=all[i];if(b.children.length>3)continue;var t=(b.innerText||'').trim();if(!(rx.test(t)||(/skip/i.test(b.className||'')&&t.length<25&&!/\d/.test(t))))continue;var r=b.getBoundingClientRect();if(r.width<8||r.height<8)continue;return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2});}var cx=/^\s*(×|✕|✖|✗|x|close|fermer|close ad|fermer la pub)\s*$/i;var cl=[].slice.call(document.querySelectorAll('button,a,div,span,i,svg,[aria-label],[class*=close]'));for(var j=0;j<cl.length;j++){var c=cl[j];if(c.children.length>2)continue;var tt=((c.innerText||'')+'').trim();var al=(c.getAttribute&&(c.getAttribute('aria-label')||c.getAttribute('title'))||'');var cn=typeof c.className==='string'?c.className:'';if(!(cx.test(tt)||/^(close|fermer)/i.test(al)||/(^|[\s_-])close([\s_-]|btn|$)/i.test(cn)&&tt.length<3))continue;var rr=c.getBoundingClientRect();if(rr.width<8||rr.height<8||rr.width>70||rr.height>70||rr.top<0||rr.left<0||rr.top>innerHeight)continue;var fx=false,pp=c;for(var q=0;pp&&q<6;q++,pp=pp.parentElement){var ps=getComputedStyle(pp).position;if(ps==='fixed'||ps==='absolute'){fx=true;break;}}if(!fx||getComputedStyle(c).visibility==='hidden')continue;return JSON.stringify({x:rr.left+rr.width/2,y:rr.top+rr.height/2,k:'x'});}return '';})()";
 
     private sealed class Slot
     {
@@ -154,6 +164,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             await slot.View.EnsureCoreWebView2Async(_env);
             var core = slot.View.CoreWebView2;
             core.IsMuted = true;
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(VisibleJs);
             core.Settings.AreDevToolsEnabled = true; // nécessaire aux vrais clics (protocole DevTools)
             core.Settings.AreDefaultScriptDialogsEnabled = false;
             var sl = slot;
@@ -178,6 +189,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                     await sink.EnsureCoreWebView2Async(_env);
                     var pc = sink.CoreWebView2;
                     pc.IsMuted = true;
+                    await pc.AddScriptToExecuteOnDocumentCreatedAsync(VisibleJs);
                     pc.Settings.AreDefaultScriptDialogsEnabled = false;
                     sl.Sniffer.Attach(pc);
                     if (ads != null) ads.Attach(pc, _env!);
@@ -270,6 +282,8 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             int round = 0, server = 0, serverRounds = 0, serverCount = -1, tried = 1;
             string serverName = "", lastSig = "";
             DateTime? lastSkip = null;
+            int closes = 0;
+            double minSec = Math.Max(45, Recipes.MinSeconds(url, 45));
             var durations = new Dictionary<string, double>();
             async Task<int> CountServers()
             {
@@ -310,6 +324,8 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                     {
                         var core = s.View.CoreWebView2;
                         string sk = await core.ExecuteScriptAsync(SkipRectJs);
+                        bool isClose = sk.Contains('k');
+                        if (isClose && closes >= 4) sk = "";
                         if (sk.Length <= 6)
                         {
                             // « Skip » dans le lecteur intégré (iframe) : position dans l'iframe + position de l'iframe dans la page
@@ -318,6 +334,8 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                             {
                                 string inner = ""; try { inner = await f.ExecuteScriptAsync(SkipRectJs); } catch { }
                                 if (inner.Length <= 6) continue;
+                                isClose = inner.Contains('k');
+                                if (isClose && closes >= 4) { isClose = false; continue; }
                                 string off = await core.ExecuteScriptAsync(PlayerRectJs);
                                 try
                                 {
@@ -333,6 +351,8 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                         }
                         if (sk.Length > 6) await TrustedClick(core, sk);
                         await core.ExecuteScriptAsync(AutoPlayJs);
+                        // croix de fermeture d'une pub : on la compte à part (elle ne retarde pas la fin)
+                        if (sk.Length > 6 && isClose) { closes++; StartupLogger.Log("RESOLVE", $"{url} : pub fermée (croix {closes})"); return false; }
                         return sk.Length > 6;
                     }
                     catch { return false; }
@@ -344,7 +364,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 // une vidéo n'est « trouvée » que si elle est assez longue : une pub de quelques secondes ne compte pas
                 foreach (var m in found.Where(m => m.Kind == MediaKind.Hls && !durations.ContainsKey(m.Url)).ToList())
                     durations[m.Url] = await HlsSeconds(m);
-                bool good = found.Any(m => !DownloadManager.AdUrls.ContainsKey(m.Url) && ((m.Kind == MediaKind.Hls && durations.TryGetValue(m.Url, out double d) && d >= 45) || m.Kind == MediaKind.Dash || m.Size > 5_000_000));
+                bool good = found.Any(m => !DownloadManager.AdUrls.ContainsKey(m.Url) && ((m.Kind == MediaKind.Hls && durations.TryGetValue(m.Url, out double d) && d >= minSec) || m.Kind == MediaKind.Dash || m.Size > 5_000_000 || Recipes.SameHost(url, m.Url)));
                 if (good)
                 {
                     firstFound ??= DateTime.Now;
@@ -517,8 +537,8 @@ out.sort(function(a,b){return b.s-a.s;});return JSON.stringify(out.slice(0,25));
     public const string SeriesJs = @"(function(){var out=[],seen={};var rx=/(?:episode|épisode|episodio|oav|ova|ona|vol\.?|volume|ตอนที่|ตอน|第|ep|e)[\s\-_.#:]*0*(\d{1,4}(?:[.,]\d)?)(?!\d)/i;
 document.querySelectorAll('a[href]').forEach(function(a){var h=a.href;if(!/^https?:/.test(h))return;var t=(a.textContent||'').trim().replace(/\s+/g,' ').replace(/\d{1,2}:\d{2}(?::\d{2})?(?!\d)/g,' ').replace(/[\d.,]+\s*[kmb]?\s*(views|vues|vue)\b/ig,' ').replace(/[·•]\s*\d{4}\b/g,' ').replace(/\s+/g,' ').trim();
 var p='';try{p=decodeURIComponent(h.split('?')[0].split('/').slice(3).join('/'));}catch(e){p=h;}
-var m=rx.exec(t)||rx.exec(p);if(!m)return;var n=parseFloat(m[1].replace(',','.'));if(isNaN(n)||n>5000)return;var k=h.split('#')[0];if(seen[k])return;seen[k]=1;out.push({n:n,t:t.slice(0,90),u:k});});
-document.querySelectorAll('select').forEach(function(se){var ok=[].filter.call(se.options,function(o){return rx.test(o.text)&&/^https?:/.test(o.value);});if(ok.length<2)return;ok.forEach(function(o){var m=rx.exec(o.text);var n=parseFloat(m[1].replace(',','.'));var k=o.value.split('#')[0];if(isNaN(n)||seen[k])return;seen[k]=1;out.push({n:n,t:o.text.trim().slice(0,90),u:k});});});
+var m=rx.exec(t)||rx.exec(p);if(!m)return;var n=parseFloat(m[1].replace(',','.'));if(isNaN(n)||n>5000)return;var k=h.split('#')[0];if(seen[k]){var o0=out[seen[k]-1];if(o0&&t.length>o0.t.length)o0.t=t.slice(0,150);return;}out.push({n:n,t:t.slice(0,150),u:k,e:a});seen[k]=out.length;});
+document.querySelectorAll('select').forEach(function(se){var ok=[].filter.call(se.options,function(o){return rx.test(o.text)&&/^https?:/.test(o.value);});if(ok.length<2)return;ok.forEach(function(o){var m=rx.exec(o.text);var n=parseFloat(m[1].replace(',','.'));var k=o.value.split('#')[0];if(isNaN(n)||seen[k])return;out.push({n:n,t:o.text.trim().slice(0,90),u:k});seen[k]=out.length;});});var els=out.map(function(o){return o.e;}),boxes=[];out.forEach(function(o){var g=-1;if(o.e){var a=o.e.parentElement;while(a&&a!==document.body){var c=0;for(var i=0;i<els.length;i++)if(els[i]&&els[i]!==o.e&&a.contains(els[i])){c=1;break;}if(c){g=boxes.indexOf(a);if(g<0){g=boxes.length;boxes.push(a);}break;}a=a.parentElement;}}o.g=g;delete o.e;});
 var rxT=/^\s*(?:episode|épisode|oav|ova|ona|ep\.?|e)\s*0*(\d{1,4}(?:[.,]\d)?)\s*(?:vostfr|vf)?\s*$/i,cand=[];
 document.querySelectorAll('body *').forEach(function(el){if(el.children.length>4||el.tagName==='A'||el.tagName==='OPTION'||el.tagName==='SELECT'||el.closest('a[href],select,nav,header,footer,[class*=menu],[id*=menu]'))return;var t=(el.innerText||'').trim();if(!t||t.length>30)return;var m=rxT.exec(t);if(m)cand.push({el:el,n:parseFloat(m[1].replace(',','.'))});});
 cand=cand.filter(function(c){return !cand.some(function(o){return o!==c&&c.el.contains(o.el);});});
@@ -568,11 +588,12 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
             string raw = JsonSerializer.Deserialize<string>(json) ?? "{}";
             using var doc = JsonDocument.Parse(raw);
             string title = doc.RootElement.GetProperty("title").GetString() ?? "";
-            var items = doc.RootElement.GetProperty("items").EnumerateArray().Select(e => new EpisodeItem
+            var box = new Dictionary<string, int>();
+            var items = doc.RootElement.GetProperty("items").EnumerateArray().Select(e =>
             {
-                Number = e.GetProperty("n").GetDouble(),
-                Title = e.GetProperty("t").GetString() ?? "",
-                Url = e.GetProperty("u").GetString() ?? ""
+                var it = new EpisodeItem { Number = e.GetProperty("n").GetDouble(), Title = e.GetProperty("t").GetString() ?? "", Url = e.GetProperty("u").GetString() ?? "" };
+                if (e.TryGetProperty("g", out var g) && g.GetInt32() >= 0) box[it.Url] = g.GetInt32();
+                return it;
             }).ToList();
             // la page ouverte est elle-même un épisode (« nom-1 ») : elle compte dans la liste, même si elle n'y a pas de lien
             var pageTail = Regex.Match(Uri.TryCreate(pageUrl, UriKind.Absolute, out var pu) ? pu.AbsolutePath : "", @"[/\-_](\d{1,4})(?:\.html?)?/?$");
@@ -585,6 +606,16 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
                 .OrderByDescending(g => g.Select(x => x.Number).Distinct().Count() >= 2 && g.Any(x => SameUrl(x.Url, pageUrl) || (stem.Length > 2 && Stem(x.Url) == stem)))
                 .ThenByDescending(g => g.Select(x => x.Number).Distinct().Count()).ToList();
             var best = groups.FirstOrDefault()?.ToList() ?? new();
+            // même bloc de la page (liste d'épisodes) mais adresses de forme différente (« 3-piece-1 », « master-piece-1 »…) : on les reprend tous
+            if (best.Count > 0)
+            {
+                var whole = items.Where(i => box.ContainsKey(i.Url)).GroupBy(i => box[i.Url])
+                    .Select(g => g.GroupBy(x => x.Number).Select(x => x.First()).ToList())
+                    .Where(g => best.All(b => !box.ContainsKey(b.Url) || g.Any(x => x.Url == b.Url)) && best.Any(b => g.Any(x => x.Url == b.Url)))
+                    .Where(g => g.Count > best.Select(x => x.Number).Distinct().Count() && g.Max(x => x.Number) - g.Min(x => x.Number) <= g.Count * 2)
+                    .OrderByDescending(g => g.Count).FirstOrDefault();
+                if (whole != null) { StartupLogger.Log("SERIE", $"liste complétée par bloc : {best.Count} → {whole.Count}"); best = whole; }
+            }
             string series = CleanTitle(title, pageUrl);
             // liste d'une AUTRE série que la vidéo ouverte : on la nomme d'après ses propres liens
             if (best.Count >= 3 && !best.Any(x => SameUrl(x.Url, pageUrl) || (stem.Length > 2 && Stem(x.Url) == stem)))
@@ -674,6 +705,10 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
             foreach (var i in list)
             {
                 i.Series = series;
+                // « EP 2 EPISODE 2 Master Piece 1 Coming soon » → « Master Piece 1 »
+                string t = Regex.Replace(i.Title, @"\b(coming soon|bientôt|prochainement|new|nouveau)\b", " ", RegexOptions.IgnoreCase);
+                t = Regex.Replace(t, @"^\s*((ep|épisode|episode|ép)\.?\s*\d+(?:[.,]\d)?[\s:\-–|]*)+", "", RegexOptions.IgnoreCase).Trim();
+                if (t.Length >= 3) i.Title = Regex.Replace(t, @"\s+", " ");
                 if (string.IsNullOrWhiteSpace(i.Title) || i.Title.Length < 3) i.Title = $"Épisode {i.Number:g}";
             }
             return (series, list);

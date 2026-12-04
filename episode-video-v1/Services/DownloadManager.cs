@@ -317,6 +317,13 @@ public sealed class DownloadManager : IDisposable
 
             double secs = await _tools.DurationAsync(final, "", "", token);
             StartupLogger.Log("DL", $"{job.Series} {job.Title} : fichier {len / 1048576.0:0.0} Mo, {secs:0} s, {job.Kind} {job.MediaUrl}");
+            double minOk = Recipes.MinSeconds(job.Url, MinEpisodeSeconds);
+            if (secs >= MinEpisodeSeconds && secs < minOk)
+            {
+                if (job.MediaUrl.Length > 0) job.BadMedia.Add(job.MediaUrl);
+                try { File.Delete(final); } catch { }
+                throw new InvalidDataException($"Vidéo de {secs:0} s alors qu'un épisode dure ~{minOk / 0.4:0} s : aperçu ou pub. Nouvelle recherche…");
+            }
             if (secs >= 0 && secs < MinEpisodeSeconds && len < AdMaxBytes) // une pub est courte ET légère : un gros fichier n'est jamais une pub
             {
                 if (job.MediaUrl.Length > 0) AdUrls.TryAdd(job.MediaUrl, 0);
@@ -419,6 +426,9 @@ public sealed class DownloadManager : IDisposable
         job.Alternates.RemoveAll(a => AdUrls.ContainsKey(a) || job.BadMedia.Contains(a));
         if (job.MediaUrl.Length > 0 && (AdUrls.ContainsKey(job.MediaUrl) || job.BadMedia.Contains(job.MediaUrl))) { job.MediaUrl = job.Alternates.FirstOrDefault() ?? ""; job.Kind = job.MediaUrl.Length == 0 ? MediaKind.Unknown : UrlTools.KindOf(job.MediaUrl); }
         if (job.MediaUrl.Length == 0) throw new InvalidDataException("Pas de vraie vidéo sur ce lecteur (pub seulement) : essai du lecteur suivant…");
+        // durée minimale d'un vrai épisode sur ce site (apprise sur l'épisode lancé à la main) : en dessous = pub ou aperçu
+        double min = Recipes.MinSeconds(job.Url, MinEpisodeSeconds);
+        bool learned = Recipes.Get(job.Url) != null;
         // vidéo directe (mp4…) : pubs pré-roll souvent en mp4 → vérifier la durée avant de télécharger
         if (job.Kind == MediaKind.Direct && _tools.Ffmpeg != null)
         {
@@ -431,6 +441,9 @@ public sealed class DownloadManager : IDisposable
                 double d = await _tools.DurationAsync(u, job.Referer, ctx.UserAgent, ctx.Token);
                 StartupLogger.Log("DL", $"{job.Title} : flux direct {d:0} s {u}");
                 if (d >= 0 && d < MinEpisodeSeconds) { AdUrls.TryAdd(u, 0); continue; }
+                if (d >= 0 && d < min) { job.BadMedia.Add(u); StartupLogger.Log("DL", $"{job.Title} : {d:0} s < {min:0} s attendues → aperçu/pub écarté"); continue; }
+                // durée illisible et autre hébergeur que la vraie vidéo connue : pas sûr → on ne le prend pas
+                if (d < 0 && learned && !Recipes.SameHost(job.Url, u)) continue;
                 if (d > bestDurD) { bestDurD = d; bestD = u; }
             }
             if (bestD.Length == 0 && job.Alternates.All(a => UrlTools.KindOf(a) != MediaKind.Hls))
@@ -452,6 +465,7 @@ public sealed class DownloadManager : IDisposable
         }
         if (best.Length == 0) return;
         if (bestDur < MinEpisodeSeconds) throw new InvalidDataException($"Seul un flux de {bestDur:0} s a été vu (pub). Lance la vraie vidéo puis réessaie.");
+        if (bestDur < min) { foreach (var u in hls) job.BadMedia.Add(u); throw new InvalidDataException($"Flux de {bestDur:0} s seulement ({min:0} s attendues) : aperçu ou pub. Essai du lecteur suivant…"); }
         job.MediaUrl = best; job.Kind = MediaKind.Hls;
     }
 
@@ -469,11 +483,13 @@ public sealed class DownloadManager : IDisposable
         var found = await _resolver.ResolveAsync(job.Url, token, job.ClickRef, startServer, (idx, name) => { job.LastServer = idx; job.ServerName = name; }, msg => { if (job.Generation == gen) { job.Phase = (job.AutoRetries > 0 ? $"Essai {job.AutoRetries + 1}/{_settings.AutoRetry + 1} • " : "") + msg; NotifyThrottled(); } });
         EnsureGen(job, gen);
         found = found.Where(m => !AdUrls.ContainsKey(m.Url) && !job.BadMedia.Contains(m.Url)).ToList();
-        var pick = MediaSniffer.Pick(found, job.Quality);
+        // même hébergeur que la vraie vidéo apprise sur ce site : ces flux passent en premier (les autres = pubs probables)
+        var known = found.Where(m => Recipes.SameHost(job.Url, m.Url)).ToList();
+        var pick = MediaSniffer.Pick(known.Count > 0 ? known : found, job.Quality);
         if (pick != null)
         {
             job.MediaUrl = pick.Url; job.Kind = pick.Kind; job.Referer = pick.Referer;
-            job.Alternates = found.Where(m => m.Url != pick.Url).Select(m => m.Url).ToList();
+            job.Alternates = found.Where(m => m.Url != pick.Url).OrderByDescending(m => Recipes.SameHost(job.Url, m.Url)).Select(m => m.Url).ToList();
             Set(job, gen, JobState.Engine5, $"Vidéo trouvée • {pick.Label}{(job.ServerName.Length > 0 ? " • source " + job.ServerName : "")}");
             return;
         }
