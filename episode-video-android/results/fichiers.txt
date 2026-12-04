@@ -1,1 +1,12 @@
-ls: /sdcard/Download/EpisodeSearchVideo: No such file or directory
+/sdcard/Download/EpisodeSearchVideo:
+total 8
+drwxrwx--x 2 root sdcard_rw 4096 2026-12-04 11:55 Les Testons - Saison 1
+
+/sdcard/Download/EpisodeSearchVideo/Les Testons - Saison 1:
+total 10192
+-rw-rw---- 1 root sdcard_rw 3287580 2026-12-04 11:54 Les Testons - Saison 1 - Épisode 01.ts
+-rw-rw---- 1 root sdcard_rw 3477212 2026-12-04 11:54 Les Testons - Saison 1 - Épisode 02.ts
+-rw-rw---- 1 root sdcard_rw 3655436 2026-12-04 11:55 Les Testons - Saison 1 - Épisode 03.ts
+Les Testons - Saison 1 - Épisode 01.ts 3287580 o N/A s
+Les Testons - Saison 1 - Épisode 03.ts 3655436 o N/A s
+Les Testons - Saison 1 - Épisode 02.ts 3477212 o N/A s
