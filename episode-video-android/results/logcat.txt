@@ -1,105 +1,108 @@
---------- beginning of main
 --------- beginning of system
-12-04 12:02:52.494  3263  3370 I ESV     : VU: hls http://127.0.0.1:8765/ad/index.m3u8
-12-04 12:02:54.250  3263  3370 I ESV     : PAGE: page préparée : http://127.0.0.1:8765/index.html
-12-04 12:02:54.923  3263  3370 I ESV     : PAGE: page préparée : http://127.0.0.1:8765/index.html
-12-04 12:02:58.722  3263  3442 I ESV     : TOUCHER: 42,567 → DIV#.name
-12-04 12:02:58.943  3263  3263 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
-12-04 12:02:59.421  3263  3557 I ESV     : TOUCHER: 42,607 → DIV#.name
-12-04 12:02:59.618  3263  3263 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
-12-04 12:03:00.426  3263  3442 I ESV     : TOUCHER: 42,567 → DIV#.name
-12-04 12:03:00.758  3263  3365 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
-12-04 12:03:01.092  3263  3557 I ESV     : TOUCHER: 42,607 → DIV#.name
-12-04 12:03:01.390  3263  3370 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
-12-04 12:03:02.241  3263  3442 I ESV     : RESOLVE: épisode 0:0 : lecteur changé (essai 2)
-12-04 12:03:02.806  3263  3557 I ESV     : RESOLVE: épisode 0:1 : lecteur changé (essai 2)
-12-04 12:03:04.752  3263  3442 I ESV     : TOUCHER: 47,125 → LI#.
-12-04 12:03:04.831  3263  3370 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
-12-04 12:03:04.929  3263  3442 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
-12-04 12:03:05.329  3263  3557 I ESV     : TOUCHER: 47,125 → LI#.
-12-04 12:03:05.407  3263  3370 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
-12-04 12:03:05.481  3263  3557 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
-12-04 12:03:06.451  3263  3442 I ESV     : TOUCHER: 47,125 → LI#.
-12-04 12:03:06.568  3263  3370 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
-12-04 12:03:06.989  3263  3557 I ESV     : TOUCHER: 47,125 → LI#.
-12-04 12:03:07.063  3263  3370 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
-12-04 12:03:08.617  3263  3442 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:03:09.153  3263  3557 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:03:10.780  3263  3442 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:03:11.313  3263  3557 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:03:12.959  3263  3442 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:03:13.476  3263  3557 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:03:17.128  3263  3442 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:03:17.645  3263  3557 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:03:19.293  3263  3442 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:03:19.821  3263  3557 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:03:23.459  3263  3442 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:03:23.997  3263  3557 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:03:25.632  3263  3442 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:03:26.158  3263  3557 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:03:29.801  3263  3442 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:03:30.323  3263  3557 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:03:31.972  3263  3442 I ESV     : TOUCHER: 125,125 → LI#.
-12-04 12:03:32.066  3263  3370 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=1
-12-04 12:03:32.133  3263  3442 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
-12-04 12:03:32.486  3263  3557 I ESV     : TOUCHER: 125,125 → LI#.
-12-04 12:03:32.566  3263  3370 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=2
-12-04 12:03:32.638  3263  3557 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
-12-04 12:03:35.645  3263  3442 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:03:35.678  3263  3370 I ESV     : VU: mp4 http://127.0.0.1:8765/ad/pub.mp4
-12-04 12:03:36.152  3263  3557 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:03:37.808  3263  3442 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:03:38.314  3263  3557 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:03:39.653  3263  3592 I ESV     : RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
-12-04 12:03:39.975  3263  3442 I ESV     : TOUCHER: 594,199 → IFRAME#.
-12-04 12:03:40.003  3263  3370 I ESV     : VU: hls http://127.0.0.1:8765/ep1/master.m3u8
-12-04 12:03:40.061  3263  3370 I ESV     : VU: hls http://127.0.0.1:8765/ep1/index.m3u8
-12-04 12:03:40.135  3263  3442 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-12-04 12:03:40.153  3263  3592 I ESV     : RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
-12-04 12:03:40.477  3263  3557 I ESV     : TOUCHER: 594,199 → IFRAME#.
-12-04 12:03:40.489  3263  3370 I ESV     : VU: hls http://127.0.0.1:8765/ep2/master.m3u8
-12-04 12:03:40.538  3263  3370 I ESV     : VU: hls http://127.0.0.1:8765/ep2/index.m3u8
-12-04 12:03:40.630  3263  3557 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-12-04 12:03:52.184  3263  3442 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 3 flux vus
-12-04 12:03:52.291  3263  3370 I ESV     : PAGE: page préparée : http://127.0.0.1:8765/index.html
-12-04 12:03:52.682  3263  3557 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
-12-04 12:03:53.780  3263  3442 I ESV     : DL: Les Testons - Saison 1 Episode 1 : fichier 2 Mo, 90 s, hls http://127.0.0.1:8765/ep1/master.m3u8
-12-04 12:03:53.864  3263  3442 I ESV     : DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 01.mp4|content://media/external/downloads/14
-12-04 12:03:54.230  3263  3557 I ESV     : DL: Les Testons - Saison 1 Episode 2 : fichier 2 Mo, 95 s, hls http://127.0.0.1:8765/ep2/master.m3u8
-12-04 12:03:54.293  3263  3557 I ESV     : DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 02.mp4|content://media/external/downloads/15
-12-04 12:03:56.696  3263  3558 I ESV     : TOUCHER: 42,648 → DIV#.name
-12-04 12:03:56.890  3263  3263 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
-12-04 12:03:58.354  3263  3558 I ESV     : TOUCHER: 42,648 → DIV#.name
-12-04 12:03:58.390  3263  3370 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=3
-12-04 12:04:00.010  3263  3558 I ESV     : RESOLVE: épisode 0:2 : lecteur changé (essai 2)
-12-04 12:04:02.521  3263  3558 I ESV     : TOUCHER: 47,125 → LI#.
-12-04 12:04:02.562  3263  3365 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=3
-12-04 12:04:02.675  3263  3558 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
-12-04 12:04:04.182  3263  3558 I ESV     : TOUCHER: 47,125 → LI#.
-12-04 12:04:04.221  3263  3365 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=3
-12-04 12:04:06.345  3263  3558 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:04:08.513  3263  3558 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:04:10.686  3263  3558 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:04:14.854  3263  3558 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:04:17.018  3263  3558 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:04:21.182  3263  3558 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:04:23.345  3263  3558 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:04:27.517  3263  3558 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:04:29.679  3263  3558 I ESV     : TOUCHER: 125,125 → LI#.
-12-04 12:04:29.730  3263  3365 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=3
-12-04 12:04:29.831  3263  3558 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
-12-04 12:04:33.345  3263  3558 I ESV     : TOUCHER: 330,338 → IFRAME#.
-12-04 12:04:35.511  3263  3558 I ESV     : TOUCHER: coin du lecteur (Skip ?)
-12-04 12:04:37.333  3263  3592 I ESV     : RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
-12-04 12:04:37.675  3263  3558 I ESV     : TOUCHER: 594,199 → IFRAME#.
-12-04 12:04:37.753  3263  3365 I ESV     : PAGE: page préparée : http://127.0.0.1:8765/popvid.html?ep=3
-12-04 12:04:37.829  3263  3558 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-12-04 12:04:37.866  3263  3365 I ESV     : VU: hls http://127.0.0.1:8765/ep3/master.m3u8
-12-04 12:04:37.926  3263  3263 I ESV     : RESOLVE: 2e fenêtre du même site → ouverte à la place de la page : http://127.0.0.1:8765/popvid.html?ep=3
-12-04 12:04:38.008  3263  3365 I ESV     : PAGE: page préparée : http://127.0.0.1:8765/popvid.html?ep=3
-12-04 12:04:38.122  3263  3365 I ESV     : VU: hls http://127.0.0.1:8765/ep3/index.m3u8
-12-04 12:04:50.020  3263  3558 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
-12-04 12:04:51.506  3263  3558 I ESV     : DL: Les Testons - Saison 1 Episode 3 : fichier 3 Mo, 100 s, hls http://127.0.0.1:8765/ep3/master.m3u8
-12-04 12:04:51.590  3263  3558 I ESV     : DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 03.mp4|content://media/external/downloads/16
-12-04 12:05:03.020  3263  3263 I ESV     : SERIE: liste complétée par bloc : 2 → 3
-12-04 12:05:11.661  3263  3263 I ESV     : SERIE: liste complétée par bloc : 2 → 3
+--------- beginning of main
+12-04 12:45:52.851  3235  3352 I ESV     : VU: hls http://127.0.0.1:8765/ad/index.m3u8
+12-04 12:45:54.446  3235  3352 I ESV     : PAGE: page préparée : http://127.0.0.1:8765/index.html
+12-04 12:45:55.042  3235  3311 I ESV     : PAGE: page préparée : http://127.0.0.1:8765/index.html
+12-04 12:45:57.338  3235  3457 I ESV     : TOUCHER: 42,567 → DIV#.name
+12-04 12:45:57.453  3235  3235 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 12:45:58.040  3235  3506 I ESV     : TOUCHER: 42,607 → DIV#.name
+12-04 12:45:58.094  3235  3235 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 12:45:59.396  3235  3457 I ESV     : TOUCHER: 42,567 → DIV#.name
+12-04 12:45:59.501  3235  3352 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
+12-04 12:46:00.102  3235  3506 I ESV     : TOUCHER: 42,607 → DIV#.name
+12-04 12:46:00.113  3235  3352 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
+12-04 12:46:01.056  3235  3457 I ESV     : RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+12-04 12:46:01.755  3235  3506 I ESV     : RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+12-04 12:46:03.561  3235  3457 I ESV     : TOUCHER: 47,125 → LI#.
+12-04 12:46:03.634  3235  3352 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
+12-04 12:46:03.713  3235  3457 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 12:46:04.257  3235  3506 I ESV     : TOUCHER: 47,125 → LI#.
+12-04 12:46:04.268  3235  3352 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
+12-04 12:46:04.409  3235  3506 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 12:46:05.217  3235  3457 I ESV     : TOUCHER: 47,125 → LI#.
+12-04 12:46:05.227  3235  3311 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=1
+12-04 12:46:05.911  3235  3506 I ESV     : TOUCHER: 47,125 → LI#.
+12-04 12:46:05.926  3235  3352 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=2
+12-04 12:46:07.372  3235  3457 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:46:08.066  3235  3506 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:46:09.526  3235  3457 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:46:10.222  3235  3506 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:46:11.679  3235  3457 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:46:12.377  3235  3506 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:46:15.837  3235  3457 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:46:16.531  3235  3506 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:46:17.992  3235  3457 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:46:18.686  3235  3506 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:46:22.148  3235  3457 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:46:22.841  3235  3506 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:46:24.302  3235  3457 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:46:24.998  3235  3506 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:46:28.457  3235  3457 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:46:29.152  3235  3506 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:46:30.612  3235  3457 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : rien sur ce lecteur après 25 s → lecteur suivant
+12-04 12:46:30.615  3235  3457 I ESV     : TOUCHER: 125,125 → LI#.
+12-04 12:46:30.624  3235  3352 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=1
+12-04 12:46:30.766  3235  3457 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 12:46:31.308  3235  3506 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : rien sur ce lecteur après 25 s → lecteur suivant
+12-04 12:46:31.310  3235  3506 I ESV     : TOUCHER: 125,125 → LI#.
+12-04 12:46:31.321  3235  3352 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=2
+12-04 12:46:31.461  3235  3506 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 12:46:34.270  3235  3457 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:46:34.276  3235  3311 I ESV     : VU: mp4 http://127.0.0.1:8765/ad/pub.mp4
+12-04 12:46:34.964  3235  3506 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:46:36.424  3235  3457 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:46:37.117  3235  3506 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:46:38.132  3235  3562 I ESV     : RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
+12-04 12:46:38.578  3235  3457 I ESV     : TOUCHER: 594,199 → IFRAME#.
+12-04 12:46:38.582  3235  3311 I ESV     : VU: hls http://127.0.0.1:8765/ep1/master.m3u8
+12-04 12:46:38.594  3235  3311 I ESV     : VU: hls http://127.0.0.1:8765/ep1/index.m3u8
+12-04 12:46:38.729  3235  3457 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+12-04 12:46:38.844  3235  3562 I ESV     : RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
+12-04 12:46:39.270  3235  3506 I ESV     : TOUCHER: 594,199 → IFRAME#.
+12-04 12:46:39.274  3235  3311 I ESV     : VU: hls http://127.0.0.1:8765/ep2/master.m3u8
+12-04 12:46:39.280  3235  3311 I ESV     : VU: hls http://127.0.0.1:8765/ep2/index.m3u8
+12-04 12:46:39.422  3235  3506 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+12-04 12:46:50.761  3235  3457 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 3 flux vus
+12-04 12:46:50.867  3235  3311 I ESV     : PAGE: page préparée : http://127.0.0.1:8765/index.html
+12-04 12:46:51.389  3235  3457 I ESV     : DL: Les Testons - Saison 1 Episode 1 : fichier 2 Mo, 90 s, hls http://127.0.0.1:8765/ep1/master.m3u8
+12-04 12:46:51.421  3235  3457 I ESV     : DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 01.mp4|content://media/external/downloads/14
+12-04 12:46:51.475  3235  3506 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
+12-04 12:46:52.009  3235  3506 I ESV     : DL: Les Testons - Saison 1 Episode 2 : fichier 2 Mo, 95 s, hls http://127.0.0.1:8765/ep2/master.m3u8
+12-04 12:46:52.048  3235  3506 I ESV     : DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 02.mp4|content://media/external/downloads/15
+12-04 12:46:53.767  3235  3508 I ESV     : TOUCHER: 42,648 → DIV#.name
+12-04 12:46:53.825  3235  3235 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 12:46:55.772  3235  3508 I ESV     : TOUCHER: 42,648 → DIV#.name
+12-04 12:46:55.805  3235  3311 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=3
+12-04 12:46:57.429  3235  3508 I ESV     : RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+12-04 12:46:59.934  3235  3508 I ESV     : TOUCHER: 47,125 → LI#.
+12-04 12:46:59.944  3235  3311 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=3
+12-04 12:47:00.085  3235  3508 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 12:47:01.587  3235  3508 I ESV     : TOUCHER: 47,125 → LI#.
+12-04 12:47:01.598  3235  3352 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=a&ep=3
+12-04 12:47:03.823  3235  3508 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:47:05.981  3235  3508 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:47:08.149  3235  3508 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:47:12.307  3235  3508 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:47:14.460  3235  3508 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:47:18.617  3235  3508 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:47:20.771  3235  3508 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:47:24.927  3235  3508 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:47:27.079  3235  3508 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : rien sur ce lecteur après 25 s → lecteur suivant
+12-04 12:47:27.081  3235  3508 I ESV     : TOUCHER: 125,125 → LI#.
+12-04 12:47:27.090  3235  3352 I ESV     : PAGE: iframe préparée : http://127.0.0.1:8766/player.html?srv=b&ep=3
+12-04 12:47:27.232  3235  3508 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 12:47:30.737  3235  3508 I ESV     : TOUCHER: 330,338 → IFRAME#.
+12-04 12:47:32.890  3235  3508 I ESV     : TOUCHER: coin du lecteur (Skip ?)
+12-04 12:47:34.597  3235  3562 I ESV     : RESOLVE: Skip vu dans l'iframe du lecteur : {"x":582.8523178100586,"y":42.54545593261719}
+12-04 12:47:35.046  3235  3508 I ESV     : TOUCHER: 594,199 → IFRAME#.
+12-04 12:47:35.077  3235  3352 I ESV     : PAGE: page préparée : http://127.0.0.1:8765/popvid.html?ep=3
+12-04 12:47:35.102  3235  3352 I ESV     : VU: hls http://127.0.0.1:8765/ep3/master.m3u8
+12-04 12:47:35.112  3235  3352 I ESV     : VU: hls http://127.0.0.1:8765/ep3/index.m3u8
+12-04 12:47:35.140  3235  3235 I ESV     : RESOLVE: 2e fenêtre du même site → ouverte à la place de la page : http://127.0.0.1:8765/popvid.html?ep=3
+12-04 12:47:35.154  3235  3352 I ESV     : PAGE: page préparée : http://127.0.0.1:8765/popvid.html?ep=3
+12-04 12:47:35.200  3235  3508 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+12-04 12:47:47.218  3235  3508 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
+12-04 12:47:47.868  3235  3508 I ESV     : DL: Les Testons - Saison 1 Episode 3 : fichier 3 Mo, 100 s, hls http://127.0.0.1:8765/ep3/master.m3u8
+12-04 12:47:47.910  3235  3508 I ESV     : DL: terminé : Download/EpisodeSearchVideo/Les Testons - Saison 1/Les Testons - Saison 1 - Épisode 03.mp4|content://media/external/downloads/16
+12-04 12:47:53.701  3235  3235 I ESV     : SERIE: liste complétée par bloc : 2 → 3
+12-04 12:48:02.449  3235  3235 I ESV     : SERIE: liste complétée par bloc : 2 → 3
