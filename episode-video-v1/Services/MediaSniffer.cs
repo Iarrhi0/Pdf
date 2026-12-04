@@ -1,3 +1,4 @@
+using System.IO;
 using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using System;
@@ -45,6 +46,7 @@ public sealed class MediaSniffer
         string type = Header(resp.Headers, "Content-Type").ToLowerInvariant();
         string path = new Uri(url).AbsolutePath.ToLowerInvariant();
 
+        NetLog.Add(type, url, Header(resp.Headers, "Content-Length"));
         MediaKind kind = MediaKind.Unknown;
         if (path.EndsWith(".m3u8") || type.Contains("mpegurl")) kind = MediaKind.Hls;
         else if (path.EndsWith(".mpd") || type.Contains("dash+xml")) kind = MediaKind.Dash;
@@ -142,5 +144,32 @@ public sealed class MediaSniffer
             return direct.OrderByDescending(m => m.Size).First();
         }
         return all.First();
+    }
+}
+
+
+/// <summary>Journal réseau léger (Logs\reseau.log) : ce que les lecteurs chargent, pour diagnostiquer un site qui « ne trouve rien ».</summary>
+public static class NetLog
+{
+    private static readonly object Gate = new();
+    private static int _lines;
+    public static void Add(string type, string url, string len)
+    {
+        if (type.StartsWith("text/html") || type.StartsWith("text/css") || type.Contains("javascript") || type.Contains("font") || type.Contains("svg")
+            || type.StartsWith("image/") && (!long.TryParse(len, out long l) || l < 50_000)) return;
+        if (_lines > 3000) return;
+        try
+        {
+            string u = url.Length > 220 ? url[..220] : url;
+            lock (Gate)
+            {
+                _lines++;
+                Directory.CreateDirectory(StartupLogger.LogDirectory);
+                string f = Path.Combine(StartupLogger.LogDirectory, "reseau.log");
+                if (_lines == 1 && File.Exists(f)) File.Delete(f); // un journal neuf à chaque lancement
+                File.AppendAllText(f, $"{DateTime.Now:HH:mm:ss} {type,-28} {len,10} {u}{Environment.NewLine}");
+            }
+        }
+        catch { }
     }
 }
