@@ -18,7 +18,7 @@ jobs:
         run: |
           cd episode-video-android
           keytool -genkeypair -keystore /tmp/dbg.jks -alias esv -keyalg RSA -keysize 2048 -validity 1000 -storepass android -keypass android -dname "CN=test" >/dev/null
-          KS=/tmp/dbg.jks KSPASS=android ./build.sh 2>&1 | tee /tmp/build.log
+          VCODE=2 VNAME=1.1 KS=/tmp/dbg.jks KSPASS=android ./build.sh 2>&1 | tee /tmp/build.log
           mkdir -p results && cp build/aligned.apk results/esv-unsigned.apk && cp /tmp/build.log results/build.log
       - name: KVM
         run: |

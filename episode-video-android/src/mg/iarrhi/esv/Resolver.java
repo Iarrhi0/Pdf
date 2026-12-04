@@ -270,14 +270,25 @@ public final class Resolver {
 
     /** Ouvre l'épisode et renvoie les vidéos vues (vide si rien). Bloquant : à appeler hors du fil d'affichage. */
     public List<Media> resolve(String url, String clickRef, int startServer, int[] serverOut, Status status) throws InterruptedException {
-        Worker w = free.take();
+        Worker w0 = free.poll();
+        if (w0 == null) {
+            if (status != null) status.on("En attente : " + all.size() + " épisodes sont déjà en recherche…");
+            w0 = free.take();
+        }
+        final Worker w = w0;
+        if (status != null) status.on("Ouverture de la page…");
         WebView v = w.view;
         try {
             w.sniff.reset(url);
             w.allowedRoot = Esv.root(url);
             w.frameSkip = "";
             Esv.UI.post(() -> v.loadUrl(url));
-            Esv.sleep(3000);
+            // réseau lent : on attend que la page soit chargée (60 s au plus) avant de compter
+            Esv.sleep(1500);
+            for (int t = 0; t < 40 && !js(v, "document.readyState").equals("complete"); t++) {
+                if (status != null && t % 3 == 0) status.on("Chargement de la page… " + (t * 1.5 > 0 ? (int) (t * 1.5) + " s" : ""));
+                Esv.sleep(1500);
+            }
             if (clickRef.length() > 0) {
                 // épisode sans lien : on retrouve le bouton « Épisode N » et on le touche
                 boolean clicked = false;
@@ -300,18 +311,20 @@ public final class Resolver {
                 }
                 if (!clicked) return new ArrayList<>();
             }
-            long start = SystemClock.uptimeMillis();
+            long start = SystemClock.uptimeMillis(), serverStart = start;
             double minSec = Math.max(45, Esv.minSeconds(url, 45));
             int round = 0, server = 0, serverRounds = 0, tried = 1, closes = 0;
             Long firstFound = null, lastSkip = null;
             String serverName = "";
             Esv.sleep(2500);
             int serverCount = countServers(v);
-            if (serverCount > 1) { server = Math.max(0, startServer) % serverCount; w.sniff.reset(url); serverName = clickServer(v, w, url, server, serverCount); }
-            while (SystemClock.uptimeMillis() - start < 120_000) {
+            if (serverCount > 1) { server = Math.max(0, startServer) % serverCount; w.sniff.reset(url); serverName = clickServer(v, w, url, server, serverCount); serverStart = SystemClock.uptimeMillis(); }
+            // 25 s par lecteur (+15 s si une pub vient d'être passée), tous les lecteurs essayés
+            long limit = Math.max(120_000, Math.max(1, serverCount) * 40_000L);
+            while (SystemClock.uptimeMillis() - start < limit) {
                 round++; serverRounds++;
                 long el = (SystemClock.uptimeMillis() - start) / 1000;
-                if (status != null && round % 2 == 1) status.on("Recherche de la vidéo • lecteur " + (server + 1) + "/" + Math.max(serverCount, 1) + (serverName.isEmpty() ? "" : " « " + serverName + " »") + " • " + el + " s / 120 s");
+                if (status != null) status.on("Recherche de la vidéo • lecteur " + (server + 1) + "/" + Math.max(serverCount, 1) + (serverName.isEmpty() ? "" : " « " + serverName + " »") + " • " + (SystemClock.uptimeMillis() - serverStart) / 1000 + " s");
                 Esv.sleep(2000);
                 // pub avant la vidéo : vrai toucher sur « Skip » (page ou iframe), ou sur la croix
                 String sk = js(v, Esv.asset("SkipRectJs.js"));
@@ -325,7 +338,7 @@ public final class Resolver {
                 js(v, Esv.asset("AutoPlayJs.js"));
                 List<Media> found = w.sniff.snapshot();
                 for (Media m : found) if (!m.checked) m.check();
-                if (found.isEmpty() && serverCount <= 1 && el > 50) { Esv.log("RESOLVE", url + " : aucune vidéo après 50 s, un seul lecteur"); break; }
+                if (found.isEmpty() && serverCount <= 1 && el > 60) { Esv.log("RESOLVE", url + " : aucune vidéo après 50 s, un seul lecteur"); break; }
                 boolean good = false;
                 for (Media m : found) {
                     if (Media.AD_URLS.contains(m.url)) continue;
@@ -338,12 +351,17 @@ public final class Resolver {
                     if (now - firstFound >= wait && (lastSkip == null || now - lastSkip >= 12000)) break;
                     continue;
                 }
-                // rien de valable après ~24 s : lecteur suivant
-                if (serverRounds >= 12) {
-                    if (serverCount < 0) serverCount = countServers(v);
-                    if (tried >= serverCount) { if (el > 70) break; serverRounds = 0; continue; }
+                // rien de valable après 25 s sur ce lecteur (40 s si une pub vient d'être passée) : lecteur suivant
+                long onServer = SystemClock.uptimeMillis() - serverStart;
+                boolean skippedHere = lastSkip != null && lastSkip > serverStart;
+                if (onServer > (skippedHere ? 40_000 : 25_000)) {
+                    if (serverCount <= 1) serverCount = countServers(v);
+                    if (serverCount <= 1 || tried >= serverCount) { if (el > 60) break; serverStart = SystemClock.uptimeMillis(); serverRounds = 0; continue; }
                     server = (server + 1) % serverCount; tried++;
+                    Esv.log("RESOLVE", url + " : rien sur ce lecteur après " + onServer / 1000 + " s → lecteur suivant");
                     serverName = clickServer(v, w, url, server, serverCount);
+                    serverStart = SystemClock.uptimeMillis();
+                    lastSkip = null; firstFound = null;
                     serverRounds = 0;
                     continue;
                 }
