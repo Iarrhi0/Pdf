@@ -7,6 +7,7 @@ import android.os.Message;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -65,6 +66,7 @@ public final class Resolver {
         volatile long frameSkipAt;
 
         @JavascriptInterface public void skip(String rect, int iw, int ih) {
+            if (frameSkip.isEmpty()) Esv.log("RESOLVE", "Skip vu dans l'iframe du lecteur : " + rect);
             frameSkip = rect + "|" + iw + "|" + ih;
             frameSkipAt = SystemClock.uptimeMillis();
         }
@@ -198,6 +200,7 @@ public final class Resolver {
                 int end = hi >= 0 ? html.indexOf('>', hi) : -1;
                 html = end > 0 ? html.substring(0, end + 1) + scr + html.substring(end + 1) : scr + html;
                 body = html.getBytes(charset);
+                Esv.log("PAGE", (r.isForMainFrame() ? "page" : "iframe") + " préparée : " + u);
             }
             Map<String, String> out = new HashMap<>();
             for (Map.Entry<String, List<String>> e : hf.entrySet()) {
@@ -247,7 +250,13 @@ public final class Resolver {
     }
 
     private boolean tapRect(WebView v, String rectJson) {
-        try { JSONObject o = new JSONObject(rectJson); tap(v, o.getDouble("x"), o.getDouble("y")); return true; } catch (Exception e) { return false; }
+        try {
+            JSONObject o = new JSONObject(rectJson);
+            String at = js(v, "(function(){var e=document.elementFromPoint(" + o.getDouble("x") + "," + o.getDouble("y") + ");return e?(e.tagName+'#'+(e.id||'')+'.'+(e.className||'')).slice(0,60):'rien';})()");
+            Esv.log("TOUCHER", (int) o.getDouble("x") + "," + (int) o.getDouble("y") + " → " + at);
+            tap(v, o.getDouble("x"), o.getDouble("y"));
+            return true;
+        } catch (Exception e) { return false; }
     }
 
     private static final String PLAYER_BOX = "(function(){var best=null,a=0;document.querySelectorAll('iframe,video').forEach(function(e){var r=e.getBoundingClientRect();var s=r.width*r.height;if(s>a&&r.width>120&&r.height>80){a=s;best=e;}});"
@@ -342,6 +351,16 @@ public final class Resolver {
                 if (serverRounds == 1 || serverRounds % 3 == 0) {
                     String box = js(v, PLAYER_BOX);
                     tapRect(v, box);
+                } else if (serverRounds % 3 == 2 && lastSkip == null) {
+                    // pub en cours dans le lecteur : « Skip » est souvent dans un coin (haut ou bas, à droite)
+                    try {
+                        JSONObject b = new JSONObject(js(v, PLAYER_BOX));
+                        double l = b.getDouble("l"), t0 = b.getDouble("t"), bw = b.getDouble("w"), bh = b.getDouble("h");
+                        double[][] corners = {{l + bw - 45, t0 + 30}, {l + bw - 60, t0 + bh - 45}};
+                        double[] c = corners[(serverRounds / 3) % 2];
+                        Esv.log("TOUCHER", "coin du lecteur (Skip ?)");
+                        tap(v, c[0], c[1]);
+                    } catch (Exception ignored) {}
                 }
             }
             Esv.log("RESOLVE", url + " " + clickRef + " : fin, lecteur " + (server + 1) + "/" + Math.max(serverCount, 1) + " « " + serverName + " », " + w.sniff.snapshot().size() + " flux vus");

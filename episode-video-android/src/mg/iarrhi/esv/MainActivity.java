@@ -129,7 +129,8 @@ public final class MainActivity extends Activity {
         if (i.getBooleanExtra("downloads", false) || "downloads".equals(panel)) showDownloads(true);
         else if ("drawer".equals(panel)) { showDownloads(false); openDrawer(true); }
         else if ("choose".equals(panel)) { showDownloads(false); analyze(false); }
-        else if ("close".equals(panel)) { showDownloads(false); if (drawer.getVisibility() == View.VISIBLE) openDrawer(false); }
+        else if ("workers".equals(panel)) { workers.setTranslationZ(Esv.dp(100)); } // test : montre les fenêtres de travail
+        else if ("close".equals(panel)) { workers.setTranslationZ(0); showDownloads(false); if (drawer.getVisibility() == View.VISIBLE) openDrawer(false); }
         else if (i.getDataString() != null) { showDownloads(false); newTab(i.getDataString(), true); }
     }
 
@@ -490,7 +491,7 @@ public final class MainActivity extends Activity {
                 String mode = Esv.prefs().getString("popups", "bg");
                 if (mode.equals("block")) { status("Pop-up bloquée"); return false; }
                 WebView target;
-                if (mode.equals("allow")) { Tab nt = newTab(null, true); nt.home = false; target = nt.web; }
+                if (mode.equals("allow")) { Tab nt = newTab(null, false); nt.home = false; nt.url = "about:blank"; show(nt); target = nt.web; }
                 else target = popupSink(t, true);
                 ((WebView.WebViewTransport) msg.obj).setWebView(target);
                 msg.sendToTarget();

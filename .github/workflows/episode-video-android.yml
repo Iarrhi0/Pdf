@@ -38,6 +38,7 @@ jobs:
           api-level: 29
           arch: x86_64
           target: default
+          profile: pixel_3a
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash episode-video-android/test/emu.sh
