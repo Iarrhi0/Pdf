@@ -51,6 +51,8 @@ public sealed class MainForm : ThemedForm
     private DateTime _lastRefresh;
     private DownloadManager? _downloads;
     private CoreWebView2Environment? _env;
+    private AdCatchWindow? _adWin;
+    private bool _trustedNav;
     private bool _closing, _refreshPending, _busy;
     private long _lastBytes; private DateTime _lastSample = DateTime.Now; private double _speed;
     private DateTime _lastBalloon = DateTime.MinValue;
@@ -93,9 +95,9 @@ public sealed class MainForm : ThemedForm
         go.Click += (_, _) => Navigate(_url.Text);
         nav.Controls.AddRange(new Control[]
         {
-            IconBtn(Glyph.Back, "Précédent", () => { if (_browser.CanGoBack) _browser.GoBack(); }),
-            IconBtn(Glyph.Forward, "Suivant", () => { if (_browser.CanGoForward) _browser.GoForward(); }),
-            IconBtn(Glyph.Refresh, "Recharger (F5)", () => _browser.Reload()),
+            IconBtn(Glyph.Back, "Précédent", () => { if (_browser.CanGoBack) { _trustedNav = true; _browser.GoBack(); } }),
+            IconBtn(Glyph.Forward, "Suivant", () => { if (_browser.CanGoForward) { _trustedNav = true; _browser.GoForward(); } }),
+            IconBtn(Glyph.Refresh, "Recharger (F5)", () => { _trustedNav = true; _browser.Reload(); }),
             IconBtn(Glyph.Home, "Accueil / catalogue", Home),
             box, go,
             IconBtn(Glyph.Star, "Ajouter la page au catalogue", AddToCatalog),
@@ -256,7 +258,9 @@ public sealed class MainForm : ThemedForm
                 e.Handled = true; // pop-ups : ouvertes dans la même vue seulement si même site et non publicitaires
                 if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var u)) return;
                 string cur = (_browser.Source?.Host ?? "").Replace("www.", "");
-                if (!_ads.IsBlocked(u.Host) && cur.Length > 0 && u.Host.EndsWith(cur, StringComparison.OrdinalIgnoreCase)) core.Navigate(u.AbsoluteUri);
+                if (!_ads.IsBlocked(u.Host) && cur.Length > 0 && u.Host.EndsWith(cur, StringComparison.OrdinalIgnoreCase)) { _trustedNav = true; core.Navigate(u.AbsoluteUri); }
+                else if (_settings.BlockRedirects && _env != null && !_ads.IsBlocked(u.Host))
+                    BeginInvoke(new Action(async () => { if (_adWin == null) { _adWin = new AdCatchWindow(_env); _adWin.OpenInMain += x => { _trustedNav = true; _browser.CoreWebView2?.Navigate(x); }; } await _adWin.CatchAsync(this, u.AbsoluteUri); }));
             };
             core.SourceChanged += (_, e) => BeginInvoke(new Action(async () =>
             {
@@ -272,7 +276,27 @@ public sealed class MainForm : ThemedForm
                     await DetectSeriesAsync();
                 }
             }));
-            core.NavigationStarting += (_, e) => { if (!e.IsRedirected) BeginInvoke(new Action(() => { HideInfo(); UpdateCapture(); _header.SetStatus("Chargement…", Theme.Orange); })); };
+            core.NavigationStarting += (_, e) =>
+            {
+                // pare-pubs : un clic sur le lecteur qui emmène vers un AUTRE site part dans la 2ᵉ fenêtre, la page de la vidéo reste
+                bool trusted = _trustedNav; if (!e.IsRedirected) _trustedNav = false;
+                string cur = _browser.Source?.ToString() ?? "";
+                if (!trusted && _settings.BlockRedirects && cur.StartsWith("http") && Uri.TryCreate(e.Uri, UriKind.Absolute, out var to) && to.Scheme.StartsWith("http")
+                    && !SameSite(cur, e.Uri))
+                {
+                    e.Cancel = true;
+                    string target = e.Uri;
+                    BeginInvoke(new Action(async () =>
+                    {
+                        if (_env == null) return;
+                        if (_adWin == null) { _adWin = new AdCatchWindow(_env); _adWin.OpenInMain += u => { _trustedNav = true; _browser.CoreWebView2?.Navigate(u); }; }
+                        await _adWin.CatchAsync(this, target);
+                        _header.SetStatus("Pub interceptée • la vidéo reste ici (clique à nouveau sur Lecture)", Theme.Green);
+                    }));
+                    return;
+                }
+                if (!e.IsRedirected) BeginInvoke(new Action(() => { HideInfo(); UpdateCapture(); _header.SetStatus("Chargement…", Theme.Orange); }));
+            };
             core.NavigationCompleted += (_, e) => BeginInvoke(new Action(async () =>
             {
                 _header.SetStatus(e.IsSuccess ? "Prêt • lance la vidéo : elle sera détectée" : "Erreur de page", e.IsSuccess ? Theme.Green : Theme.Red);
@@ -305,6 +329,19 @@ public sealed class MainForm : ThemedForm
             _header.SetStatus($"Prêt • {_settings.Connections} connexions par vidéo • {AppSettings.QualityText(_settings.DefaultQuality)}", Theme.Green);
             StartupLogger.Log("INIT", "Prêt");
             if (_settings.Compact) SetCompact(true);
+            if (Environment.GetEnvironmentVariable("ESV_REDIRTEST") == "1")
+            {   // test : une pub qui tente d'emmener la page vers un autre site
+                var rt = new System.Windows.Forms.Timer { Interval = 20000 };
+                rt.Tick += async (_, _) =>
+                {
+                    rt.Stop();
+                    string before = _browser.Source?.ToString() ?? "";
+                    try { await _browser.CoreWebView2.ExecuteScriptAsync("location.href='http://localhost:8766/pub.html'"); } catch { }
+                    await Task.Delay(4000);
+                    StartupLogger.Log("REDIR", $"avant={before} après={_browser.Source} fenêtre pubs={(_adWin?.Visible == true ? "ouverte" : "non")}");
+                };
+                rt.Start();
+            }
             if (Environment.GetEnvironmentVariable("ESV_COMPACT") == "1") { var ct = new System.Windows.Forms.Timer { Interval = 60000 }; ct.Tick += (_, _) => { ct.Stop(); SetCompact(true); }; ct.Start(); }
             string? testSearch = Environment.GetEnvironmentVariable("ESV_SEARCH");
             if (!string.IsNullOrEmpty(testSearch) && !string.IsNullOrEmpty(testUrl))
@@ -369,7 +406,7 @@ public sealed class MainForm : ThemedForm
             if (!t.Contains('.') || t.Contains(' ')) { OpenSearch(t); return; } // un titre : moteur de recherche multi-sites
             t = "https://" + t;
         }
-        if (Uri.TryCreate(t, UriKind.Absolute, out var u)) _browser.CoreWebView2.Navigate(u.AbsoluteUri);
+        if (Uri.TryCreate(t, UriKind.Absolute, out var u)) { _trustedNav = true; _browser.CoreWebView2.Navigate(u.AbsoluteUri); }
     }
 
     private void Home()
@@ -431,6 +468,13 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
             else { _browser.Visible = true; _browser.CoreWebView2.Resume(); }
         }
         catch { }
+    }
+
+    /// <summary>Même site ? (aki-h.com et v.aki-h.com oui ; aki-h.com et pub.xyz non)</summary>
+    private static bool SameSite(string a, string b)
+    {
+        static string Root(string u) { try { var p = new Uri(u).Host.ToLowerInvariant().Split('.'); return p.Length >= 2 ? p[^2] + "." + p[^1] : string.Join(".", p); } catch { return u; } }
+        return Root(a) == Root(b);
     }
 
     private void OpenSearch(string query)
@@ -713,7 +757,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         if (secs >= 0.5) { long b = _downloads.TotalBytes; _speed = _speed * 0.5 + (b - _lastBytes) / secs * 0.5; _lastBytes = b; _lastSample = DateTime.Now; }
         var cpu = _cpu.Sample();
         _footerLeft.Text = $"↓ {Theme.FormatBytes(_speed)}/s{(_settings.SpeedLimitKBps > 0 ? $" (limite {_settings.SpeedLimitKBps} Ko/s)" : "")}   •   Reçu : {Theme.FormatBytes(_downloads.TotalBytes)}   •   {act}/{_settings.MaxParallel} actifs   •   Pubs bloquées : {_ads.Blocked:N0}";
-        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V1.9 (04/12) By Iarrhi";
+        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V2.0 (04/12) By Iarrhi";
         Text = act > 0 ? $"Episode Search Video — {act} en cours" : "Episode Search Video";
         Detail();
     }
@@ -792,7 +836,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         {
             case Keys.Control | Keys.L: _url.Focus(); _url.SelectAll(); return true;
             case Keys.Control | Keys.F: OpenSearch(""); return true;
-            case Keys.F5: _browser.Reload(); return true;
+            case Keys.F5: _trustedNav = true; _browser.Reload(); return true;
             case Keys.Control | Keys.D: DownloadCurrent(null); return true;
             case Keys.Control | Keys.E: _ = AnalyzeAsync(false); return true;
             case Keys.Control | Keys.Shift | Keys.D: _ = AnalyzeAsync(true); return true;

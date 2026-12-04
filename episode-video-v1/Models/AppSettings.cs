@@ -35,6 +35,8 @@ public sealed class AppSettings
     public bool SoundWhenQueueDone { get; set; } = true;
     public bool MinimizeToTray { get; set; }
     public bool BlockAds { get; set; } = true;
+    /// <summary>Pare-pubs : les redirections vers un autre site partent dans une 2ᵉ fenêtre.</summary>
+    public bool BlockRedirects { get; set; } = true;
 
     public string HomeUrl { get; set; } = "";
     public List<FavoriteItem> Favorites { get; set; } = new();
