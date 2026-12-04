@@ -32,7 +32,7 @@ for ep in range(1, 4):
     open(os.path.join(root, f'ep{ep}', 'master.m3u8'), 'w').write('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360\nindex.m3u8\n')
 # lecteur (autre origine) : ne démarre que sur un clic réel (isTrusted)
 open(os.path.join(root, 'player.html'), 'w', encoding='utf-8').write('''<!doctype html><html><body style="margin:0;background:#000;color:#fff;height:100vh">
-<div id="ov" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:60px;cursor:pointer">&#9654;</div>
+<div id="ov" style="position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:60px;cursor:pointer">&#9654;</div>
 <script>var q=new URLSearchParams(location.search);var ep=q.get('ep')||'1';var B='http://127.0.0.1:8765';fetch(B+'/ad/index.m3u8');
 if(q.get('srv')==='a'){document.getElementById('ov').textContent='media could not be loaded';}
 else document.getElementById('ov').addEventListener('click',function(e){if(!e.isTrusted)return;this.remove();fetch(B+'/ad/index.m3u8');fetch(B+'/ad/pub.mp4');
