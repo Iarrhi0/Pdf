@@ -989,7 +989,7 @@ public final class MainActivity extends Activity {
             else if (j.state.equals(Downloader.ERR)) err++;
             else pause++;
         }
-        dlSummary.setText(act + " actifs • " + wait + " en attente • " + pause + " en pause • " + done + " terminés • " + err + " erreurs • " + Esv.size(Downloader.get().totalSpeed.get()) + "/s • pubs bloquées " + AdBlock.blockedCount);
+        dlSummary.setText(act + " actifs • " + wait + " en attente • " + pause + " en pause • " + done + " terminés • " + err + " erreurs" + (Downloader.get().totalSpeed.get() > 0 ? " • " + Esv.size(Downloader.get().totalSpeed.get()) + "/s" : "") + " • pubs bloquées " + AdBlock.blockedCount);
         dlList.removeAllViews();
         if (js.isEmpty()) {
             TextView e = Esv.text(this, "Rien pour l'instant.\nOuvre un épisode : quand la vidéo est trouvée, touche « Télécharger cette vidéo » ou « Télécharger tout ».", 14, Esv.SUB, false);
@@ -1010,7 +1010,7 @@ public final class MainActivity extends Activity {
         TextView t = Esv.text(this, j.series + (j.number >= 0 ? " • Ép. " + Series.fmt(j.number) : ""), 15, Esv.TEXT, true);
         t.setSingleLine(true);
         r.addView(t);
-        if (j.title.length() > 0 && !j.title.startsWith("Épisode")) { TextView st = Esv.text(this, j.title, 12, Esv.SUB, false); st.setSingleLine(true); r.addView(st); }
+        if (j.title.length() > 0 && !j.title.matches("(?i)^(é|e)pisode\\s*[\\d.]+$")) { TextView st = Esv.text(this, j.title, 12, Esv.SUB, false); st.setSingleLine(true); r.addView(st); }
         int color = j.state.equals(Downloader.DONE) ? Esv.GREEN : j.state.equals(Downloader.ERR) ? Esv.RED : j.state.equals(Downloader.PAUSE) ? Esv.ORANGE : j.state.equals(Downloader.FIND) ? Esv.VIOLET : Esv.ACCENT;
         // barre de progression
         FrameLayout bar = new FrameLayout(this);
