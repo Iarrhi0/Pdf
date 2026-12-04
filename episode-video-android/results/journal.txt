@@ -1,0 +1,69 @@
+[10:39:02] VU: hls http://127.0.0.1:8765/ad/index.m3u8
+[10:39:08] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:39:08] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:39:11] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+[10:39:12] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+[10:39:14] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[10:39:14] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[10:39:40] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[10:39:41] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[10:40:31] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+[10:40:31] DL: Les Testons - Saison 1 Episode 1 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+[10:40:32] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+[10:40:32] DL: Les Testons - Saison 1 Episode 2 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+[10:40:36] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:40:37] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:40:39] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+[10:40:41] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+[10:40:42] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[10:40:43] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[10:41:08] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[10:41:10] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[10:41:59] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+[10:41:59] DL: Les Testons - Saison 1 Episode 3 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+[10:42:01] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 1/2 « Lecteur 1 », 0 flux vus
+[10:42:01] DL: Les Testons - Saison 1 Episode 1 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+[10:42:04] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:42:05] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:42:07] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+[10:42:09] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+[10:42:10] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[10:42:11] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[10:42:36] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[10:42:38] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[10:43:27] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 1/2 « Lecteur 1 », 0 flux vus
+[10:43:27] DL: Les Testons - Saison 1 Episode 2 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+[10:43:29] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 1/2 « Lecteur 1 », 0 flux vus
+[10:43:29] DL: Les Testons - Saison 1 Episode 3 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+[10:43:32] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:43:33] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:43:35] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+[10:43:37] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+[10:43:38] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[10:43:39] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[10:44:04] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[10:44:06] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[10:44:55] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+[10:44:55] DL: Les Testons - Saison 1 Episode 1 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+[10:44:57] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+[10:44:57] DL: Les Testons - Saison 1 Episode 2 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+[10:45:00] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:45:01] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:45:03] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+[10:45:05] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+[10:45:06] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[10:45:07] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[10:45:32] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[10:45:34] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+[10:46:18] SERIE: liste complétée par bloc : 2 → 3
+[10:46:23] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+[10:46:23] DL: Les Testons - Saison 1 Episode 3 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+[10:46:25] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 1/2 « Lecteur 1 », 0 flux vus
+[10:46:25] DL: Les Testons - Saison 1 Episode 1 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+[10:46:27] SERIE: liste complétée par bloc : 2 → 3
+[10:46:28] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:46:29] RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+[10:46:31] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+[10:46:33] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+[10:46:34] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+[10:46:36] RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »

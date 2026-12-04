@@ -1,0 +1,74 @@
+--------- beginning of main
+--------- beginning of system
+12-04 10:39:01.329  3310  3310 E chromium: [ERROR:filesystem_posix.cc(89)] stat /data/user/0/mg.iarrhi.esv/cache/WebView/Crashpad: No such file or directory (2)
+12-04 10:39:01.329  3310  3310 E chromium: [ERROR:filesystem_posix.cc(62)] mkdir /data/user/0/mg.iarrhi.esv/cache/WebView/Crashpad: No such file or directory (2)
+12-04 10:39:02.032  3310  3391 I ESV     : VU: hls http://127.0.0.1:8765/ad/index.m3u8
+12-04 10:39:08.214  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:39:08.248  3310  3397 E chromium: [ERROR:raster_decoder.cc(2126)] [.RenderWorker-0xdc4c3400]GL ERROR :GL_INVALID_VALUE : glRasterCHROMIUM: Invalid font buffer.
+12-04 10:39:08.829  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:39:11.359  3310  3419 I ESV     : RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+12-04 10:39:12.214  3310  3564 I ESV     : RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+12-04 10:39:14.023  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 10:39:14.876  3310  3564 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 10:39:40.737  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 10:39:41.382  3310  3564 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 10:40:31.643  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+12-04 10:40:31.645  3310  3419 I ESV     : DL: Les Testons - Saison 1 Episode 1 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+12-04 10:40:32.254  3310  3564 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+12-04 10:40:32.255  3310  3564 I ESV     : DL: Les Testons - Saison 1 Episode 2 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+12-04 10:40:36.248  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:40:37.744  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:40:39.694  3310  3565 I ESV     : RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+12-04 10:40:41.136  3310  3419 I ESV     : RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+12-04 10:40:42.356  3310  3565 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 10:40:43.804  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 10:41:08.857  3310  3565 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 10:41:10.161  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 10:41:59.737  3310  3565 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+12-04 10:41:59.738  3310  3565 I ESV     : DL: Les Testons - Saison 1 Episode 3 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+12-04 10:42:01.037  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 1/2 « Lecteur 1 », 0 flux vus
+12-04 10:42:01.039  3310  3419 I ESV     : DL: Les Testons - Saison 1 Episode 1 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+12-04 10:42:04.335  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:42:05.857  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:42:07.755  3310  3564 I ESV     : RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+12-04 10:42:09.273  3310  3565 I ESV     : RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+12-04 10:42:10.418  3310  3564 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 10:42:11.934  3310  3565 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 10:42:36.794  3310  3564 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 10:42:38.283  3310  3565 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 10:43:27.711  3310  3564 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 1/2 « Lecteur 1 », 0 flux vus
+12-04 10:43:27.717  3310  3564 I ESV     : DL: Les Testons - Saison 1 Episode 2 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+12-04 10:43:29.151  3310  3565 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 1/2 « Lecteur 1 », 0 flux vus
+12-04 10:43:29.152  3310  3565 I ESV     : DL: Les Testons - Saison 1 Episode 3 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+12-04 10:43:32.297  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:43:33.851  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:43:35.717  3310  3419 I ESV     : RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+12-04 10:43:37.036  3310  3564 I ESV     : RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+12-04 10:43:38.381  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 10:43:39.694  3310  3564 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 10:44:04.897  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 10:44:06.205  3310  3564 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 10:44:55.793  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+12-04 10:44:55.798  3310  3419 I ESV     : DL: Les Testons - Saison 1 Episode 1 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+12-04 10:44:57.089  3310  3564 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+12-04 10:44:57.094  3310  3564 I ESV     : DL: Les Testons - Saison 1 Episode 2 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+12-04 10:45:00.401  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:45:01.921  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:45:03.815  3310  3565 I ESV     : RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+12-04 10:45:05.178  3310  3419 I ESV     : RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+12-04 10:45:06.478  3310  3565 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 10:45:07.838  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 10:45:32.992  3310  3565 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 10:45:34.182  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 1/2 « Lecteur 1 »
+12-04 10:46:18.570  3310  3310 I ESV     : SERIE: liste complétée par bloc : 2 → 3
+12-04 10:46:23.891  3310  3565 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 0 flux vus
+12-04 10:46:23.896  3310  3565 I ESV     : DL: Les Testons - Saison 1 Episode 3 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+12-04 10:46:25.332  3310  3419 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 1/2 « Lecteur 1 », 0 flux vus
+12-04 10:46:25.335  3310  3419 I ESV     : DL: Les Testons - Saison 1 Episode 1 : Aucune vidéo trouvée : lance l'épisode toi-même dans le navigateur puis « Télécharger cette vidéo ».
+12-04 10:46:27.269  3310  3310 I ESV     : SERIE: liste complétée par bloc : 2 → 3
+12-04 10:46:28.521  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:46:29.986  3310  3310 I ESV     : RESOLVE: fenêtre ouverte en arrière-plan : http://pub-popup.test/
+12-04 10:46:31.855  3310  3564 I ESV     : RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+12-04 10:46:33.428  3310  3565 I ESV     : RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+12-04 10:46:34.523  3310  3564 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »
+12-04 10:46:36.088  3310  3565 I ESV     : RESOLVE: http://127.0.0.1:8765/index.html : lecteur 2/2 « Lecteur 2 »

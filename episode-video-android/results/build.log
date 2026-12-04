@@ -1,0 +1,4 @@
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+APK non signé : build/aligned.apk
+APK signé : build/esv.apk
