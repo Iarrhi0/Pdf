@@ -47,6 +47,8 @@ public sealed class AdCatchWindow : Form
 
     /// <summary>Fenêtre de pub ouverte par la page (window.open) : on lui donne une vraie fenêtre — le site croit qu'elle s'est ouverte
     /// et laisse la vidéo démarrer — puis on la ferme toute seule après quelques secondes.</summary>
+    public Action<CoreWebView2>? OnPopup;
+
     public async Task AcceptPopupAsync(Form owner, CoreWebView2NewWindowRequestedEventArgs e)
     {
         var def = e.GetDeferral();
@@ -61,6 +63,7 @@ public sealed class AdCatchWindow : Form
             await _popup.EnsureCoreWebView2Async(_env);
             _popup.CoreWebView2.IsMuted = true;
             _popup.CoreWebView2.NewWindowRequested += (_, x) => x.Handled = true;
+            OnPopup?.Invoke(_popup.CoreWebView2); // la fenêtre peut contenir la vraie vidéo : on l'écoute comme la page principale
             e.NewWindow = _popup.CoreWebView2;
             e.Handled = true;
         }
@@ -101,7 +104,7 @@ public sealed class AdCatchWindow : Form
         string host = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : url;
         _info.Text = $"{_count} pub(s) • {host} • fermeture auto";
         Place(owner);
-        RestartAuto();
+        _auto.Interval = 4000; RestartAuto();
         try
         {
             if (!_ready)

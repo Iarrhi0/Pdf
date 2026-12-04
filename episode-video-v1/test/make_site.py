@@ -39,7 +39,11 @@ else document.getElementById('ov').addEventListener('click',function(e){if(!e.is
 // pub avant la vidéo : « Skip in 3… » puis bouton « Skip » à cliquer pour de vrai (comme hentai-fap)
 var sk=document.createElement('button');sk.style.cssText='position:absolute;right:20px;top:20px;padding:10px 18px;font-size:18px';document.body.appendChild(sk);var n=3;sk.textContent='Skip in '+n+'...';
 var it=setInterval(function(){n--;if(n>0){sk.textContent='Skip in '+n+'...';}else{clearInterval(it);sk.textContent='Skip';}},1000);
-sk.addEventListener('click',function(ev){if(!ev.isTrusted||n>0)return;sk.remove();fetch(B+'/ep'+ep+'/master.m3u8').then(function(){return fetch(B+'/ep'+ep+'/index.m3u8');});});});</script></body></html>''')
+sk.addEventListener('click',function(ev){if(!ev.isTrusted||n>0)return;sk.remove();
+// épisode 3 : la vraie vidéo n'est que dans une 2e fenêtre ouverte par le clic (comme hentai-fap)
+if(ep==='3'){window.open(B+'/popvid.html?ep='+ep);return;}
+fetch(B+'/ep'+ep+'/master.m3u8').then(function(){return fetch(B+'/ep'+ep+'/index.m3u8');});});});</script></body></html>''')
+open(os.path.join(root, 'popvid.html'), 'w', encoding='utf-8').write('''<!doctype html><html><body><script>var ep=new URLSearchParams(location.search).get('ep');fetch('/ep'+ep+'/master.m3u8').then(function(){return fetch('/ep'+ep+'/index.m3u8');});</script></body></html>''')
 rows = lambda: ''.join(f'<div class="row"><span>&#9654;</span><div class="name">Episode {i}</div></div>' for i in range(1, 4))
 open(os.path.join(root, 'index.html'), 'w', encoding='utf-8').write(f'''<!doctype html><html><head><meta charset="utf-8"><title>Les Testons - Saison 1 en Streaming VF et VOSTFR</title></head>
 <body style="font-family:sans-serif;background:#111;color:#eee"><form action="/recherche.html" method="get"><input type="search" name="story" placeholder="Rechercher un film, une série..."></form><h1>Les Testons</h1>

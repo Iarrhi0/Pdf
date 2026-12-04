@@ -39,6 +39,8 @@ var all=[].slice.call(document.querySelectorAll('button,a,div,span,.jw-skip,[cla
         public WebView2 View = null!;
         public MediaSniffer Sniffer = new();
         public readonly List<CoreWebView2Frame> Frames = new();
+        /// <summary>Fenêtres ouvertes par la page (pubs… ou la VRAIE vidéo) : écoutées elles aussi, fermées à la fin.</summary>
+        public readonly List<WebView2> Popups = new();
         public string AllowedHost = "";
     }
 
@@ -154,27 +156,35 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             core.IsMuted = true;
             core.Settings.AreDevToolsEnabled = true; // nécessaire aux vrais clics (protocole DevTools)
             core.Settings.AreDefaultScriptDialogsEnabled = false;
+            var sl = slot;
             core.NewWindowRequested += async (_, e) =>
             {
-                // fenêtre de pub : on l'ouvre en cachette (le site croit qu'elle s'est ouverte) puis on la ferme après 4 s
+                // fenêtre ouverte par la page : une pub… ou la page qui contient la VRAIE vidéo (certains sites passent par là).
+                // On l'ouvre en cachette, on écoute ses vidéos comme la page principale, et on la ferme à la fin.
                 var def = e.GetDeferral();
                 WebView2? sink = null;
                 try
                 {
-                    sink = new WebView2 { Size = new Size(400, 300), Location = new Point(0, 0) };
+                    sink = new WebView2 { Size = new Size(1280, 720), Location = new Point(0, 0) };
                     _host!.Controls.Add(sink);
                     await sink.EnsureCoreWebView2Async(_env);
-                    sink.CoreWebView2.IsMuted = true;
-                    sink.CoreWebView2.NewWindowRequested += (_, x) => x.Handled = true;
-                    e.NewWindow = sink.CoreWebView2;
+                    var pc = sink.CoreWebView2;
+                    pc.IsMuted = true;
+                    pc.Settings.AreDefaultScriptDialogsEnabled = false;
+                    sl.Sniffer.Attach(pc);
+                    if (ads != null) ads.Attach(pc, _env!);
+                    pc.NewWindowRequested += (_, x) => x.Handled = true;
+                    pc.NavigationCompleted += async (_, _) => { try { await pc.ExecuteScriptAsync(AutoPlayJs); } catch { } };
+                    pc.FrameCreated += (_, f) => Hook(sl, f.Frame);
+                    lock (sl.Popups) { sl.Popups.Add(sink); if (sl.Popups.Count > 4) { var old = sl.Popups[0]; sl.Popups.RemoveAt(0); try { old.Dispose(); } catch { } } }
+                    e.NewWindow = pc;
+                    StartupLogger.Log("RESOLVE", $"fenêtre ouverte par la page : {e.Uri}");
                 }
                 catch { e.Handled = true; }
                 finally { def.Complete(); }
-                if (sink != null) { await Task.Delay(4000); try { sink.Dispose(); } catch { } }
             };
             slot.Sniffer.Attach(core);
             if (ads != null) ads.Attach(core, _env);
-            var sl = slot;
             core.NavigationStarting += (_, e) =>
             {
                 // une pub qui tente d'emmener la page ailleurs : refusé
@@ -370,7 +380,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             if (slot != null)
             {
                 var s = slot;
-                try { await Ui(() => { s.AllowedHost = ""; s.View.CoreWebView2.Navigate("about:blank"); _available.Enqueue(s); return Task.FromResult(0); }); }
+                try { await Ui(() => { s.AllowedHost = ""; lock (s.Popups) { foreach (var p in s.Popups) try { p.Dispose(); } catch { } s.Popups.Clear(); } s.View.CoreWebView2.Navigate("about:blank"); _available.Enqueue(s); return Task.FromResult(0); }); }
                 catch { }
             }
             _free.Release();
