@@ -466,6 +466,7 @@ public final class Downloader {
                                 ci.init(Cipher.DECRYPT_MODE, new SecretKeySpec(s.key, "AES"), new IvParameterSpec(s.iv));
                                 data = ci.doFinal(data);
                             }
+                            data = stripDisguise(data);
                             File tmp = new File(dir, "s" + i + ".tmp");
                             try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(data); }
                             tmp.renameTo(f);
@@ -518,6 +519,15 @@ public final class Downloader {
         } catch (Exception e) { Esv.log("DL", "remise en MP4 impossible (" + e.getMessage() + ") : fichier .ts gardé"); }
         mp4.delete();
         return joined;
+    }
+
+    /** Morceaux déguisés (fausse image PNG/JPG devant le flux) : on coupe jusqu'au vrai début du MPEG-TS. */
+    static byte[] stripDisguise(byte[] d) {
+        if (d.length < 400 || d[0] == 0x47 && d[188] == 0x47) return d;
+        int lim = Math.min(d.length - 377, 65536);
+        for (int i = 1; i < lim; i++)
+            if (d[i] == 0x47 && d[i + 188] == 0x47 && d[i + 376] == 0x47) return java.util.Arrays.copyOfRange(d, i, d.length);
+        return d;
     }
 
     private static byte[] hex(String h) {
