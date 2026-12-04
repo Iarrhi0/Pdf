@@ -1,0 +1,2 @@
+(function(){var best=null,a=0;document.querySelectorAll('iframe,video').forEach(function(e){var r=e.getBoundingClientRect();var s=r.width*r.height;if(s>a&&r.width>200&&r.height>120){a=s;best=e;}});
+if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2,l:r.left,t:r.top});})()

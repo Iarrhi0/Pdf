@@ -1,0 +1,1 @@
+(function(){var a=[];document.querySelectorAll('iframe,video,source').forEach(function(f){a.push(f.src||f.currentSrc||'');});var act=document.querySelector('.active,.selected,[aria-selected=true],[aria-current]');return a.join('|')+'#'+(act?(act.innerText||'').trim().slice(0,30):'');})()

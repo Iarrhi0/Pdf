@@ -1,0 +1,3 @@
+(function(){var p=location.pathname.replace(/\/+$/,'');var last=p.split('/').pop().replace(/\.(html?|php)$/i,'');var stem=last.replace(/[-_]*(episode|ep|e)?[-_]*\d+$/i,'').toLowerCase();if(stem.length<3)return '';var best='',alt='';
+document.querySelectorAll('a[href]').forEach(function(a){var u;try{u=new URL(a.href);}catch(e){return;}if(u.hostname!==location.hostname)return;var q=u.pathname.replace(/\/+$/,'');if(q===p||q.indexOf(p+'/')===0)return;var l=q.split('/').pop().replace(/\.(html?|php)$/i,'').toLowerCase();
+if(l===stem){if(!best)best=u.href;}else if(/\/(series|serie|anime|show|shows|tv|catalogue|watch)\//i.test(q)&&l.indexOf(stem.slice(0,12))===0&&!/\d+$/.test(l)){if(!alt)alt=u.href;}});return best||alt;})()
