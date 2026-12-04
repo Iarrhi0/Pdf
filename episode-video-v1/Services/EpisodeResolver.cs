@@ -161,6 +161,14 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             {
                 // fenêtre ouverte par la page : une pub… ou la page qui contient la VRAIE vidéo (certains sites passent par là).
                 // On l'ouvre en cachette, on écoute ses vidéos comme la page principale, et on la ferme à la fin.
+                // même site que la page de l'épisode : c'est la page de la vidéo → on y va directement (comme un humain qui passe à la 2e fenêtre)
+                if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var pu) && sl.AllowedHost.Length > 0 && SiteRoot(pu.Host) == SiteRoot(sl.AllowedHost))
+                {
+                    e.Handled = true;
+                    StartupLogger.Log("RESOLVE", $"2e fenêtre du même site → ouverte à la place de la page : {e.Uri}");
+                    try { core.Navigate(e.Uri); } catch { }
+                    return;
+                }
                 var def = e.GetDeferral();
                 WebView2? sink = null;
                 try
@@ -676,6 +684,12 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
     private static bool SameUrl(string a, string b) => string.Equals(a.TrimEnd('/').Split('#')[0], b.TrimEnd('/').Split('#')[0], StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Dernier segment de l'adresse sans numéro ni extension : « imaria-2 » → « imaria ».</summary>
+    private static string SiteRoot(string host)
+    {
+        var p = host.ToLowerInvariant().Replace("www.", "").Split('.');
+        return p.Length >= 2 ? p[^2] + "." + p[^1] : host.ToLowerInvariant();
+    }
+
     private static string Stem(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return "";
