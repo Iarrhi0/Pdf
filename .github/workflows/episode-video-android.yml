@@ -2,7 +2,7 @@ name: Episode Search Video - Android
 on:
   push:
     branches: [episode-video-v1]
-    paths: ["episode-video-android/**", ".github/workflows/episode-video-android.yml"]
+    paths: ["episode-video-android/**", "episode-video-v1/test/**", ".github/workflows/episode-video-android.yml"]
   workflow_dispatch:
 permissions:
   contents: write
