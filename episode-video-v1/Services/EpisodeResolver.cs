@@ -23,8 +23,16 @@ public sealed class EpisodeResolver : IDisposable
 document.querySelectorAll('video').forEach(function(v){try{v.muted=true;var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}});
 var sel=['.vjs-big-play-button','.jw-display-icon-display','.jw-icon-display','.plyr__control--overlaid','.art-control-play','.dplayer-mobile-play','.fp-play','.mejs__overlay-button','.play-button','.btn-play','.player-play','#play','#playbtn','.play','button[aria-label*=""lay""]','button[title*=""lay""]','[class*=""play-btn""]','[class*=""playButton""]','[class*=""PlayButton""]'];
 for(var i=0;i<sel.length;i++){var b=document.querySelector(sel[i]);if(b&&b.getBoundingClientRect().width>0){b.click();break;}}
-if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();}catch(e){}}
+if(window.jwplayer){try{var j=jwplayer();j.setMute(true);j.play();try{j.skipAd();}catch(e){}}catch(e){}}
+var rxS=/^\s*(skip( ad| ads)?|passer( la pub| l'annonce)?|ignorer( la pub| l'annonce)?|skip\s*[>»›]+|fermer la pub|close ad)\s*[>»›]*\s*$/i;
+document.querySelectorAll('button,a,div,span').forEach(function(b){if(b.children.length>2)return;var t=(b.innerText||'').trim();if(t.length>25||!rxS.test(t))return;var r=b.getBoundingClientRect();if(r.width>0&&r.height>0)b.click();});
+document.querySelectorAll('.jw-skip,.videoAdUiSkipButton,.ytp-ad-skip-button,.vjs-ads-skip,[class*=""skip-ad""],[class*=""skipAd""],[class*=""ad-skip""],[class*=""skip_button""]').forEach(function(b){try{b.click();}catch(e){}});
+document.querySelectorAll('video').forEach(function(v){try{var ad=(v.closest('[class*=""ad-""],[class*=""-ad""],[class*=""ads""],[class*=""preroll""],[class*=""vast""],[id*=""ad""]')||/vast|preroll|\/ads?\//i.test(v.currentSrc||''));if(ad&&isFinite(v.duration)&&v.duration>0&&v.duration<900)v.currentTime=v.duration-0.05;}catch(e){}});
 }catch(e){}})();";
+
+    /// <summary>Bouton « Skip / Passer la pub » visible (pour un vrai clic) — sinon chaîne vide.</summary>
+    public const string SkipRectJs = @"(function(){var rx=/^\s*(skip( ad| ads)?|passer( la pub| l'annonce)?|ignorer( la pub| l'annonce)?|skip\s*[>»›]+|fermer la pub|close ad)\s*[>»›]*\s*$/i;
+var all=[].slice.call(document.querySelectorAll('button,a,div,span,.jw-skip,[class*=skip]'));for(var i=0;i<all.length;i++){var b=all[i];if(b.children.length>3)continue;var t=(b.innerText||'').trim();if(!(rx.test(t)||(/skip/i.test(b.className||'')&&t.length<25&&!/\d/.test(t))))continue;var r=b.getBoundingClientRect();if(r.width<8||r.height<8)continue;return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2});}return '';})()";
 
     private sealed class Slot
     {
@@ -61,7 +69,7 @@ if(l===stem){if(!best)best=u.href;}else if(/\/(series|serie|anime|show|shows|tv|
     private const string FramesSigJs = @"(function(){var a=[];document.querySelectorAll('iframe,video,source').forEach(function(f){a.push(f.src||f.currentSrc||'');});var act=document.querySelector('.active,.selected,[aria-selected=true],[aria-current]');return a.join('|')+'#'+(act?(act.innerText||'').trim().slice(0,30):'');})()";
 
     private const string PlayerRectJs = @"(function(){var best=null,a=0;document.querySelectorAll('iframe,video').forEach(function(e){var r=e.getBoundingClientRect();var s=r.width*r.height;if(s>a&&r.width>200&&r.height>120){a=s;best=e;}});
-if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2});})()";
+if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2,l:r.left,t:r.top});})()";
 
     /// <summary>Vrai clic souris (comme un humain) : les lecteurs qui refusent les clics simulés démarrent quand même.</summary>
     private static async Task TrustedClick(CoreWebView2 core, string rectJson)
@@ -243,6 +251,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             DateTime? firstFound = null;
             int round = 0, server = 0, serverRounds = 0, serverCount = -1, tried = 1;
             string serverName = "", lastSig = "";
+            DateTime? lastSkip = null;
             var durations = new Dictionary<string, double>();
             async Task<int> CountServers()
             {
@@ -276,17 +285,54 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 if (round % 2 == 1) try { onStatus?.Invoke($"Recherche de la vidéo • lecteur {server + 1}/{Math.Max(serverCount, 1)}{(serverName.Length > 0 ? " « " + serverName + " »" : "")} • {(int)(DateTime.Now - start).TotalSeconds} s / 120 s"); } catch { }
                 serverRounds++;
                 await Task.Delay(2000, token);
+                // pub avant la vidéo (« Skip in 8… ») : vrai clic sur « Skip » dès qu'il apparaît, et la vraie vidéo démarre
+                bool skipped = await Ui(async () =>
+                {
+                    try
+                    {
+                        var core = s.View.CoreWebView2;
+                        string sk = await core.ExecuteScriptAsync(SkipRectJs);
+                        if (sk.Length <= 6)
+                        {
+                            // « Skip » dans le lecteur intégré (iframe) : position dans l'iframe + position de l'iframe dans la page
+                            List<CoreWebView2Frame> fr; lock (s.Frames) fr = s.Frames.ToList();
+                            foreach (var f in fr)
+                            {
+                                string inner = ""; try { inner = await f.ExecuteScriptAsync(SkipRectJs); } catch { }
+                                if (inner.Length <= 6) continue;
+                                string off = await core.ExecuteScriptAsync(PlayerRectJs);
+                                try
+                                {
+                                    using var a = JsonDocument.Parse(JsonSerializer.Deserialize<string>(inner) ?? "{}");
+                                    using var b = JsonDocument.Parse(JsonSerializer.Deserialize<string>(off) ?? "{}");
+                                    double x = a.RootElement.GetProperty("x").GetDouble() + (b.RootElement.TryGetProperty("l", out var l) ? l.GetDouble() : 0);
+                                    double y = a.RootElement.GetProperty("y").GetDouble() + (b.RootElement.TryGetProperty("t", out var t) ? t.GetDouble() : 0);
+                                    sk = JsonSerializer.Serialize(JsonSerializer.Serialize(new { x, y }));
+                                }
+                                catch { }
+                                break;
+                            }
+                        }
+                        if (sk.Length > 6) await TrustedClick(core, sk);
+                        await core.ExecuteScriptAsync(AutoPlayJs);
+                        return sk.Length > 6;
+                    }
+                    catch { return false; }
+                });
+                if (skipped) { lastSkip = DateTime.Now; firstFound = null; StartupLogger.Log("RESOLVE", $"{url} : pub passée (Skip)"); }
                 var found = s.Sniffer.Snapshot();
                 // un seul lecteur et toujours aucune vidéo après 50 s : inutile d'attendre 2 minutes
                 if (found.Count == 0 && serverCount >= 0 && serverCount <= 1 && (DateTime.Now - start).TotalSeconds > 50) { StartupLogger.Log("RESOLVE", $"{url} : aucune vidéo après 50 s, un seul lecteur"); break; }
                 // une vidéo n'est « trouvée » que si elle est assez longue : une pub de quelques secondes ne compte pas
                 foreach (var m in found.Where(m => m.Kind == MediaKind.Hls && !durations.ContainsKey(m.Url)).ToList())
                     durations[m.Url] = await HlsSeconds(m);
-                bool good = found.Any(m => !DownloadManager.AdUrls.ContainsKey(m.Url) && (m.Kind == MediaKind.Hls && durations.TryGetValue(m.Url, out double d) && d >= 45) || m.Kind == MediaKind.Dash || m.Size > 5_000_000);
+                bool good = found.Any(m => !DownloadManager.AdUrls.ContainsKey(m.Url) && ((m.Kind == MediaKind.Hls && durations.TryGetValue(m.Url, out double d) && d >= 45) || m.Kind == MediaKind.Dash || m.Size > 5_000_000));
                 if (good)
                 {
                     firstFound ??= DateTime.Now;
-                    if ((DateTime.Now - firstFound.Value).TotalSeconds >= 3) break; // laisse le temps aux autres qualités
+                    // une pub avant la vidéo a été passée : on attend que la vraie vidéo arrive (la plus longue sera choisie)
+                    double wait = lastSkip.HasValue ? Math.Max(3, 14 - (DateTime.Now - lastSkip.Value).TotalSeconds) : 3;
+                    if ((DateTime.Now - firstFound.Value).TotalSeconds >= wait && (!lastSkip.HasValue || (DateTime.Now - lastSkip.Value).TotalSeconds >= 12)) break;
                 }
                 // relance le lecteur dans la page et dans chaque iframe ; vrai clic sur le lecteur tant que rien de valable
                 bool clickPlayer = !good && (serverRounds == 1 || serverRounds % 3 == 0);

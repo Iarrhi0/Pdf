@@ -35,7 +35,11 @@ open(os.path.join(root, 'player.html'), 'w', encoding='utf-8').write('''<!doctyp
 <div id="ov" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:60px;cursor:pointer">&#9654;</div>
 <script>var q=new URLSearchParams(location.search);var ep=q.get('ep')||'1';var B='http://127.0.0.1:8765';fetch(B+'/ad/index.m3u8');
 if(q.get('srv')==='a'){document.getElementById('ov').textContent='media could not be loaded';}
-else document.getElementById('ov').addEventListener('click',function(e){if(!e.isTrusted)return;this.remove();fetch(B+'/ad/index.m3u8');fetch(B+'/ad/pub.mp4');setTimeout(function(){fetch(B+'/ep'+ep+'/master.m3u8').then(function(){return fetch(B+'/ep'+ep+'/index.m3u8');});},6000);});</script></body></html>''')
+else document.getElementById('ov').addEventListener('click',function(e){if(!e.isTrusted)return;this.remove();fetch(B+'/ad/index.m3u8');fetch(B+'/ad/pub.mp4');
+// pub avant la vidéo : « Skip in 3… » puis bouton « Skip » à cliquer pour de vrai (comme hentai-fap)
+var sk=document.createElement('button');sk.style.cssText='position:absolute;right:20px;top:20px;padding:10px 18px;font-size:18px';document.body.appendChild(sk);var n=3;sk.textContent='Skip in '+n+'...';
+var it=setInterval(function(){n--;if(n>0){sk.textContent='Skip in '+n+'...';}else{clearInterval(it);sk.textContent='Skip';}},1000);
+sk.addEventListener('click',function(ev){if(!ev.isTrusted||n>0)return;sk.remove();fetch(B+'/ep'+ep+'/master.m3u8').then(function(){return fetch(B+'/ep'+ep+'/index.m3u8');});});});</script></body></html>''')
 rows = lambda: ''.join(f'<div class="row"><span>&#9654;</span><div class="name">Episode {i}</div></div>' for i in range(1, 4))
 open(os.path.join(root, 'index.html'), 'w', encoding='utf-8').write(f'''<!doctype html><html><head><meta charset="utf-8"><title>Les Testons - Saison 1 en Streaming VF et VOSTFR</title></head>
 <body style="font-family:sans-serif;background:#111;color:#eee"><form action="/recherche.html" method="get"><input type="search" name="story" placeholder="Rechercher un film, une série..."></form><h1>Les Testons</h1>
