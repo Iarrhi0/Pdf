@@ -236,7 +236,7 @@ public sealed class SettingsForm : ThemedForm
         _paused = Ui.Check("Ajouter les vidéos en pause (je lance moi-même)", s.StartPaused);
         _remux = Ui.Check("Convertir les flux .ts en .mp4 (nécessite ffmpeg)", s.RemuxToMp4);
         _block = Ui.Check("Bloquer les pubs, pop-ups et redirections (au redémarrage)", s.BlockAds);
-        _redir = Ui.Check("Pare-pubs : un clic qui emmène vers un autre site s'ouvre dans une 2ᵉ fenêtre (la vidéo reste)", s.BlockRedirects);
+        _redir = Ui.Check("Pare-pubs : les pubs et redirections s'ouvrent et se ferment en arrière-plan (la vidéo reste)", s.BlockRedirects);
         _clip = Ui.Check("Surveiller le presse-papiers (lien vidéo copié → proposer le téléchargement)", s.WatchClipboard);
         _series = Ui.Check("Détecter automatiquement les séries sur les pages", s.DetectSeries);
         _notify = Ui.Check("Notification à chaque vidéo terminée", s.NotifyEach);

@@ -264,8 +264,8 @@ public sealed class MainForm : ThemedForm
                 {
                     // la pub s'ouvre pour de vrai (le site est content et laisse la vidéo jouer), puis se ferme toute seule
                     e.Handled = false;
-                    if (_adWin == null) { _adWin = new AdCatchWindow(_env); _adWin.OpenInMain += x => { _trustedNav = true; _browser.CoreWebView2?.Navigate(x); }; }
-                    _ = _adWin.AcceptPopupAsync(this, e);
+                    if (_adWin == null) NewAdWin();
+                    _ = _adWin!.AcceptPopupAsync(this, e);
                 }
             };
             core.SourceChanged += (_, e) => BeginInvoke(new Action(async () =>
@@ -295,9 +295,8 @@ public sealed class MainForm : ThemedForm
                     BeginInvoke(new Action(async () =>
                     {
                         if (_env == null) return;
-                        if (_adWin == null) { _adWin = new AdCatchWindow(_env); _adWin.OpenInMain += u => { _trustedNav = true; _browser.CoreWebView2?.Navigate(u); }; }
-                        await _adWin.CatchAsync(this, target);
-                        _header.SetStatus("Pub interceptée • la vidéo reste ici (clique à nouveau sur Lecture)", Theme.Green);
+                        if (_adWin == null) NewAdWin();
+                        await _adWin!.CatchAsync(this, target);
                     }));
                     return;
                 }
@@ -477,6 +476,12 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
     }
 
     /// <summary>Même site ? (aki-h.com et v.aki-h.com oui ; aki-h.com et pub.xyz non)</summary>
+    private void NewAdWin()
+    {
+        _adWin = new AdCatchWindow(_env!);
+        _adWin.Caught += n => BeginInvoke(new Action(() => _header.SetStatus($"Pub ouverte et fermée en arrière-plan ({n}) • la vidéo reste ici", Theme.Green)));
+    }
+
     private static bool SameSite(string a, string b)
     {
         static string Root(string u) { try { var p = new Uri(u).Host.ToLowerInvariant().Split('.'); return p.Length >= 2 ? p[^2] + "." + p[^1] : string.Join(".", p); } catch { return u; } }
@@ -769,7 +774,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         if (secs >= 0.5) { long b = _downloads.TotalBytes; _speed = _speed * 0.5 + (b - _lastBytes) / secs * 0.5; _lastBytes = b; _lastSample = DateTime.Now; }
         var cpu = _cpu.Sample();
         _footerLeft.Text = $"↓ {Theme.FormatBytes(_speed)}/s{(_settings.SpeedLimitKBps > 0 ? $" (limite {_settings.SpeedLimitKBps} Ko/s)" : "")}   •   Reçu : {Theme.FormatBytes(_downloads.TotalBytes)}   •   {act}/{_settings.MaxParallel} actifs   •   Pubs bloquées : {_ads.Blocked:N0}";
-        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V2.1 (04/12) By Iarrhi";
+        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V2.2 (04/12) By Iarrhi";
         Text = act > 0 ? $"Episode Search Video — {act} en cours" : "Episode Search Video";
         Detail();
     }

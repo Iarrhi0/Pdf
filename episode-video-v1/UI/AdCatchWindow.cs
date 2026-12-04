@@ -39,10 +39,10 @@ public sealed class AdCatchWindow : Form
         bar.Controls.Add(close); bar.Controls.Add(open); bar.Controls.Add(_info);
         Controls.Add(_view); Controls.Add(bar);
         FormClosing += (_, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; AutoClose(); } };
-        _auto.Tick += (_, _) => { if (!Bounds.Contains(Cursor.Position)) AutoClose(); }; // se ferme toute seule (sauf si la souris est dessus)
+        _auto.Tick += (_, _) => AutoClose(); // se ferme toute seule
     }
 
-    private readonly System.Windows.Forms.Timer _auto = new() { Interval = 5000 };
+    private readonly System.Windows.Forms.Timer _auto = new() { Interval = 4000 };
     private WebView2? _popup;
 
     /// <summary>Fenêtre de pub ouverte par la page (window.open) : on lui donne une vraie fenêtre — le site croit qu'elle s'est ouverte
@@ -69,12 +69,17 @@ public sealed class AdCatchWindow : Form
         RestartAuto();
     }
 
+    public event Action<int>? Caught;
+
+    /// <summary>Fenêtre invisible (hors écran, transparente) : les pubs s'ouvrent et se ferment en arrière-plan, l'écran principal ne bouge pas.</summary>
     private void Place(Form owner)
     {
+        Caught?.Invoke(_count);
         if (Visible) return;
-        var b = owner.Bounds;
-        Location = new Point(Math.Max(0, b.Right - Width - 20), Math.Max(0, b.Bottom - Height - 40));
-        Show(owner);
+        StartPosition = FormStartPosition.Manual;
+        Location = new Point(-32000, -32000);
+        Opacity = 0;
+        Show();
     }
 
     private void RestartAuto() { _auto.Stop(); _auto.Start(); }
