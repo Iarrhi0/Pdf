@@ -260,6 +260,8 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 serverRounds++;
                 await Task.Delay(2000, token);
                 var found = s.Sniffer.Snapshot();
+                // un seul lecteur et toujours aucune vidéo après 50 s : inutile d'attendre 2 minutes
+                if (found.Count == 0 && serverCount >= 0 && serverCount <= 1 && (DateTime.Now - start).TotalSeconds > 50) { StartupLogger.Log("RESOLVE", $"{url} : aucune vidéo après 50 s, un seul lecteur"); break; }
                 // une vidéo n'est « trouvée » que si elle est assez longue : une pub de quelques secondes ne compte pas
                 foreach (var m in found.Where(m => m.Kind == MediaKind.Hls && !durations.ContainsKey(m.Url)).ToList())
                     durations[m.Url] = await HlsSeconds(m);

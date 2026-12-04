@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+using System.Text.RegularExpressions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -51,7 +53,13 @@ public sealed class MediaSniffer
             if (path.EndsWith(".ts") || path.EndsWith(".m4s")) return; // morceaux de flux
             kind = MediaKind.Direct;
         }
-        if (kind == MediaKind.Unknown) return;
+        if (kind == MediaKind.Unknown)
+        {
+            // playlist HLS déguisée (servie en text/plain, octet-stream, .txt, .png…) : on lit le début de la réponse
+            bool maybe = type.Length == 0 || type.Contains("text/plain") || type.Contains("octet-stream") || type.Contains("binary") || type.Contains("x-mpeg") || type.Contains("vnd.") || type.StartsWith("image/") && !path.Contains("/thumb");
+            if (maybe && !Regex.IsMatch(path, @"\.(css|js|woff2?|ttf|svg|ico|ts|m4s|aac)$")) _ = SniffBodyAsync(e, url);
+            return;
+        }
 
         long size = 0;
         string range = Header(resp.Headers, "Content-Range");
@@ -74,6 +82,32 @@ public sealed class MediaSniffer
             _found.Add(info);
         }
         Found?.Invoke(info);
+    }
+
+    private async Task SniffBodyAsync(CoreWebView2WebResourceResponseReceivedEventArgs e, string url)
+    {
+        try
+        {
+            long len = 0;
+            long.TryParse(Header(e.Response.Headers, "Content-Length"), out len);
+            if (len > 3_000_000) return;
+            using var st = await e.Response.GetContentAsync();
+            if (st == null) return;
+            var buf = new byte[64];
+            int n = await st.ReadAsync(buf, 0, buf.Length);
+            string head = System.Text.Encoding.UTF8.GetString(buf, 0, n).TrimStart('\uFEFF', ' ', '\r', '\n');
+            if (!head.StartsWith("#EXTM3U")) return;
+            string referer = "";
+            try { if (e.Request.Headers.Contains("Referer")) referer = e.Request.Headers.GetHeader("Referer"); } catch { }
+            var info = new MediaInfo { Url = url, Kind = MediaKind.Hls, Referer = referer, PageUrl = PageUrl, Height = UrlTools.QualityIn(url) };
+            lock (_lock)
+            {
+                if (_found.Any(m => Key(m.Url) == Key(url))) return;
+                _found.Add(info);
+            }
+            Found?.Invoke(info);
+        }
+        catch { }
     }
 
     private static string Key(string url)

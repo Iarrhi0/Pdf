@@ -355,7 +355,7 @@ public sealed class DownloadManager : IDisposable
             job.SpeedBps = 0;
             bool fatal = ex is ProtectedMediaException or NeedToolException;
             if (ex is InvalidDataException or HttpRequestException or IOException or NeedToolException) { job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.Alternates.Clear(); NextSource(job); } // prochain essai : autre source
-            if (ex is NeedToolException && job.ServerTry > 0) fatal = false;
+            if (ex is NeedToolException && job.AutoRetries < 1) fatal = false; // une seule nouvelle tentative : sinon l'épisode resterait des minutes en « Analyse »
             StartupLogger.Log("DL", $"{job.Series} {job.Title} : erreur {ex.GetType().Name} : {ex.Message}");
             if (!fatal && job.AutoRetries < _settings.AutoRetry && !_life.IsCancellationRequested)
             {
@@ -478,7 +478,7 @@ public sealed class DownloadManager : IDisposable
             return;
         }
         if (_tools.YtDlp != null) { job.MediaUrl = ""; job.Kind = MediaKind.YtDlp; Set(job, gen, JobState.Engine5, "Passage par yt-dlp…"); return; }
-        throw new NeedToolException("Aucune vidéo détectée. Lance l'épisode dans le navigateur puis « Télécharger la vidéo », ou installe yt-dlp (Paramètres).");
+        throw new NeedToolException("Aucune vidéo trouvée : le lecteur de ce site ne s'est pas lancé (site protégé ?). Lance l'épisode toi-même dans le navigateur puis « Télécharger la vidéo ».");
     }
 
     // ───────── utilitaires ─────────
