@@ -1,12 +1,12 @@
 /sdcard/Download/EpisodeSearchVideo:
 total 8
-drwxrwx--x 2 root sdcard_rw 4096 2026-12-04 12:47 Les Testons - Saison 1
+drwxrwx--x 2 root sdcard_rw 4096 2026-12-04 13:12 Les Testons - Saison 1
 
 /sdcard/Download/EpisodeSearchVideo/Les Testons - Saison 1:
 total 9156
--rw-rw---- 1 root sdcard_rw 2950955 2026-12-04 12:46 Les Testons - Saison 1 - Épisode 01.mp4
--rw-rw---- 1 root sdcard_rw 3121531 2026-12-04 12:46 Les Testons - Saison 1 - Épisode 02.mp4
--rw-rw---- 1 root sdcard_rw 3281102 2026-12-04 12:47 Les Testons - Saison 1 - Épisode 03.mp4
-Les Testons - Saison 1 - Épisode 03.mp4 3281102 o 100.263764 s
+-rw-rw---- 1 root sdcard_rw 2950955 2026-12-04 13:11 Les Testons - Saison 1 - Épisode 01.mp4
+-rw-rw---- 1 root sdcard_rw 3121531 2026-12-04 13:11 Les Testons - Saison 1 - Épisode 02.mp4
+-rw-rw---- 1 root sdcard_rw 3281102 2026-12-04 13:12 Les Testons - Saison 1 - Épisode 03.mp4
 Les Testons - Saison 1 - Épisode 02.mp4 3121531 o 95.178594 s
+Les Testons - Saison 1 - Épisode 03.mp4 3281102 o 100.263764 s
 Les Testons - Saison 1 - Épisode 01.mp4 2950955 o 90.046984 s
