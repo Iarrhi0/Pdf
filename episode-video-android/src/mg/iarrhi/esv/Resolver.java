@@ -45,6 +45,8 @@ public final class Resolver {
     public static Resolver get() { return instance; }
 
     private final FrameLayout host;
+    /** Lecteur qui vient de marcher sur un site : les autres épisodes en cours y passent tout de suite. */
+    private static final java.util.concurrent.ConcurrentHashMap<String, Integer> GOOD = new java.util.concurrent.ConcurrentHashMap<>();
     private final BlockingQueue<Worker> free;
     private final List<Worker> all = new ArrayList<>();
 
@@ -160,6 +162,9 @@ public final class Resolver {
             String u = r.getUrl().toString();
             if (AdBlock.blocked(u)) { AdBlock.blockedCount++; return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0])); }
             w.sniff.see(u, r.getRequestHeaders() != null ? r.getRequestHeaders().get("Referer") : "");
+            // fenêtre cachée : ni images ni polices (réseau lent) — la vidéo n'en a pas besoin
+            String lp = u.toLowerCase(Locale.ROOT).split("[?#]")[0];
+            if (lp.matches(".*\\.(jpe?g|png|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot)$")) return new WebResourceResponse("image/gif", null, new ByteArrayInputStream(new byte[0]));
             if (!"GET".equalsIgnoreCase(r.getMethod()) || !u.startsWith("http")) return null;
             return inject(r, u);
         }
@@ -318,6 +323,8 @@ public final class Resolver {
             String serverName = "";
             Esv.sleep(2500);
             int serverCount = countServers(v);
+            Integer known = GOOD.get(Esv.root(url));
+            if (known != null) startServer = known;
             if (serverCount > 1) { server = Math.max(0, startServer) % serverCount; w.sniff.reset(url); serverName = clickServer(v, w, url, server, serverCount); serverStart = SystemClock.uptimeMillis(); }
             // 25 s par lecteur (+15 s si une pub vient d'être passée), tous les lecteurs essayés
             long limit = Math.max(120_000, Math.max(1, serverCount) * 40_000L);
@@ -345,6 +352,7 @@ public final class Resolver {
                     if (m.kind.equals("hls") && m.seconds >= minSec || m.kind.equals("dash") || m.kind.equals("mp4") && (m.seconds >= minSec || m.seconds <= 0 && m.size > 5_000_000) || Esv.sameRecipeHost(url, m.url)) good = true;
                 }
                 if (good) {
+                    if (serverCount > 1) GOOD.put(Esv.root(url), server);
                     if (firstFound == null) firstFound = SystemClock.uptimeMillis();
                     long now = SystemClock.uptimeMillis();
                     long wait = lastSkip != null ? Math.max(3000, 14000 - (now - lastSkip)) : 3000;
@@ -353,6 +361,15 @@ public final class Resolver {
                 }
                 // rien de valable après 25 s sur ce lecteur (40 s si une pub vient d'être passée) : lecteur suivant
                 long onServer = SystemClock.uptimeMillis() - serverStart;
+                // un autre épisode vient de trouver la vidéo sur un autre lecteur : on y va directement
+                Integer g = GOOD.get(Esv.root(url));
+                if (g != null && g != server && serverCount > 1 && g < serverCount && onServer > 6000) {
+                    server = g; tried++;
+                    Esv.log("RESOLVE", url + " : lecteur " + (g + 1) + " a marché pour un autre épisode → on y passe");
+                    serverName = clickServer(v, w, url, server, serverCount);
+                    serverStart = SystemClock.uptimeMillis(); lastSkip = null; firstFound = null; serverRounds = 0;
+                    continue;
+                }
                 boolean skippedHere = lastSkip != null && lastSkip > serverStart;
                 if (onServer > (skippedHere ? 40_000 : 25_000)) {
                     if (serverCount <= 1) serverCount = countServers(v);
