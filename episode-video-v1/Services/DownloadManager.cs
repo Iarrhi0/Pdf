@@ -406,8 +406,9 @@ public sealed class DownloadManager : IDisposable
             Interlocked.Increment(ref _savedSinceDrain);
             try { JobSaved?.Invoke(job); } catch { }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+            // « Arrêté » seulement si TU as arrêté (ou mis en pause) ; un délai réseau dépassé est une erreur retentée
             if (job.Generation == gen && job.State != JobState.Removed) { job.State = JobState.Stopped; job.Phase = "Arrêté"; Notify(true); }
         }
         catch (Exception ex)

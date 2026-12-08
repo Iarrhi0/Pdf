@@ -582,22 +582,33 @@ public static class HlsDownloader
     {
         using var slot = await HostGate.EnterAsync(url, c.Token);
         using var req = c.Request(url);
+        // délai d'INACTIVITÉ (pas de durée totale) : un morceau lent mais qui avance n'est jamais coupé ;
+        // un morceau bloqué lève TimeoutException → il est retenté (avant : l'épisode passait en « Arrêté »)
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(c.Token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(60));
-        using var res = await c.Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-        if ((int)res.StatusCode is 429 or 503) { await Task.Delay(4000, c.Token); throw new HttpRequestException($"HTTP {(int)res.StatusCode} (serveur saturé)"); }
-        if (!res.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)res.StatusCode}");
-        await using var input = await res.Content.ReadAsStreamAsync(timeout.Token);
-        using var ms = new MemoryStream();
-        byte[] buf = new byte[65536];
-        int n;
-        while ((n = await input.ReadAsync(buf, timeout.Token)) > 0)
+        timeout.CancelAfter(TimeSpan.FromSeconds(90));
+        try
         {
-            ms.Write(buf, 0, n);
-            c.OnBytes(n);
-            await c.Limiter.ConsumeAsync(n, timeout.Token);
+            using var res = await c.Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            if ((int)res.StatusCode is 429 or 503) { await Task.Delay(4000, c.Token); throw new HttpRequestException($"HTTP {(int)res.StatusCode} (serveur saturé)"); }
+            if (!res.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)res.StatusCode}");
+            await using var input = await res.Content.ReadAsStreamAsync(timeout.Token);
+            using var ms = new MemoryStream();
+            byte[] buf = new byte[65536];
+            int n;
+            timeout.CancelAfter(TimeSpan.FromMinutes(3));
+            while ((n = await input.ReadAsync(buf, timeout.Token)) > 0)
+            {
+                ms.Write(buf, 0, n);
+                c.OnBytes(n);
+                await c.Limiter.ConsumeAsync(n, c.Token);
+                timeout.CancelAfter(TimeSpan.FromMinutes(3));
+            }
+            return ms.ToArray();
         }
-        return ms.ToArray();
+        catch (OperationCanceledException) when (!c.Token.IsCancellationRequested)
+        {
+            throw new TimeoutException("aucune donnée reçue depuis 3 min (réseau lent)");
+        }
     }
 }
 
