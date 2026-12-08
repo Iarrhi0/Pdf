@@ -47,7 +47,7 @@ public sealed class MediaInfo
     /// <summary>Taille d'une vidéo réencodée (H.264 CRF 28 + AAC 96 kb/s) à cette hauteur.</summary>
     public static long EstimateReduced(int height, double seconds)
     {
-        double kbps = height <= 360 ? 450 : height <= 480 ? 650 : height <= 720 ? 1100 : 2000;
+        double kbps = height <= 360 ? 270 : height <= 480 ? 420 : height <= 720 ? 800 : 1500;
         return (long)((kbps + 96) * 1000 / 8 * seconds);
     }
 }

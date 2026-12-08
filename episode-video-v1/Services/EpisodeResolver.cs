@@ -175,9 +175,17 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
         {
             async Task<string> Get(string u)
             {
+                // comme le navigateur : sans User-Agent ni Origin, les serveurs vidéo (vmpx, vidmoly…) refusent la lecture
                 using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, u);
-                if (m.Referer.Length > 0) req.Headers.TryAddWithoutValidation("Referer", m.Referer);
+                req.Headers.TryAddWithoutValidation("User-Agent", ChromeUa);
+                req.Headers.TryAddWithoutValidation("Accept", "*/*");
+                if (m.Referer.Length > 0)
+                {
+                    req.Headers.TryAddWithoutValidation("Referer", m.Referer);
+                    if (Uri.TryCreate(m.Referer, UriKind.Absolute, out var ru)) req.Headers.TryAddWithoutValidation("Origin", ru.GetLeftPart(UriPartial.Authority));
+                }
                 using var res = await Probe.SendAsync(req);
+                if (!res.IsSuccessStatusCode) throw new System.Net.Http.HttpRequestException($"{(int)res.StatusCode}");
                 return await res.Content.ReadAsStringAsync();
             }
             string t = await Get(m.Url);
@@ -192,9 +200,9 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             double s = 0;
             foreach (var l in t.Split('\n'))
                 if (l.StartsWith("#EXTINF:") && double.TryParse(l[8..].Split(',')[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d)) s += d;
-            return s;
+            return s > 0 ? s : -1;
         }
-        catch { return 0; }
+        catch (Exception ex) { StartupLogger.Log("RESOLVE", $"durée illisible ({ex.Message}) : {m.Url}"); return -1; } // -1 = inconnue (≠ pub)
     }
 
     public EpisodeResolver(Control ui, CoreWebView2Environment env, int count = 2)
@@ -446,10 +454,28 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 }
                 var found = s.Sniffer.Snapshot();
                 // un seul lecteur et toujours aucune vidéo après 50 s : inutile d'attendre 2 minutes
+                // la liste des lecteurs peut arriver tard (page lente, vérification Cloudflare) : on recompte
+                if (serverCount <= 1 && round % 3 == 0)
+                {
+                    int c2 = await CountServers();
+                    if (c2 > 1)
+                    {
+                        serverCount = c2;
+                        if (LiveGood.TryGetValue(siteKey, out int lg2)) startServer = lg2;
+                        server = Math.Max(0, startServer) % serverCount;
+                        StartupLogger.Log("RESOLVE", $"{url} {clickRef} : {c2} lecteurs apparus → lecteur {server + 1}");
+                        s.Sniffer.Reset(url); await ClickServer(server);
+                        serverStart = DateTime.Now; serverRounds = 0; tried = 1;
+                        continue;
+                    }
+                }
                 if (found.Count == 0 && serverCount >= 0 && serverCount <= 1 && (DateTime.Now - start).TotalSeconds > 50) { StartupLogger.Log("RESOLVE", $"{url} : aucune vidéo après 50 s, un seul lecteur"); break; }
                 // une vidéo n'est « trouvée » que si elle est assez longue : une pub de quelques secondes ne compte pas
                 foreach (var m in found.Where(m => m.Kind == MediaKind.Hls && !durations.ContainsKey(m.Url)).ToList())
-                    durations[m.Url] = await HlsSeconds(m);
+                {
+                    double hs = await HlsSeconds(m);
+                    if (hs > 0) durations[m.Url] = hs; // durée illisible : on ne conclut pas « pub », on réessaiera
+                }
                 // une pub MP4 de 6 Mo n'est plus prise pour l'épisode : un MP4 ne compte que s'il est gros (≥ 40 Mo)
                 // ou s'il vient du même hébergeur que la vraie vidéo vue dans le navigateur
                 bool learned = Recipes.Get(url) != null;

@@ -740,7 +740,7 @@ public sealed class Tools
     {
         // -nostdin : sinon ffmpeg peut attendre le clavier et rester bloqué à 0 Ko (lancé depuis une appli sans console)
         var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardInput = true };
-        foreach (var a in new[] { "-nostdin", "-y", "-hide_banner", "-i", input, "-vf", $"scale=-2:{height}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+        foreach (var a in new[] { "-nostdin", "-y", "-hide_banner", "-i", input, "-vf", $"scale=-2:{height}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
                                   "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", output })
             psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;

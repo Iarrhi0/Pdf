@@ -477,7 +477,7 @@ public sealed class DownloadManager : IDisposable
     {
         job.Alternates.RemoveAll(a => AdUrls.ContainsKey(a) || job.BadMedia.Contains(a));
         if (job.MediaUrl.Length > 0 && (AdUrls.ContainsKey(job.MediaUrl) || job.BadMedia.Contains(job.MediaUrl))) { job.MediaUrl = job.Alternates.FirstOrDefault() ?? ""; job.Kind = job.MediaUrl.Length == 0 ? MediaKind.Unknown : UrlTools.KindOf(job.MediaUrl); }
-        if (job.MediaUrl.Length == 0) throw new InvalidDataException("Pas de vraie vidéo sur ce lecteur (pub seulement) : essai du lecteur suivant…");
+        if (job.MediaUrl.Length == 0) throw new InvalidDataException("Aucune vidéo valable vue sur ce lecteur : essai du lecteur suivant…");
         // durée minimale d'un vrai épisode sur ce site (apprise sur l'épisode lancé à la main) : en dessous = pub ou aperçu
         double min = Recipes.MinSeconds(job.Url, MinEpisodeSeconds);
         bool learned = Recipes.Get(job.Url) != null;
@@ -499,7 +499,7 @@ public sealed class DownloadManager : IDisposable
                 if (d > bestDurD) { bestDurD = d; bestD = u; }
             }
             if (bestD.Length == 0 && job.Alternates.All(a => UrlTools.KindOf(a) != MediaKind.Hls))
-                throw new InvalidDataException("Pas de vraie vidéo sur ce lecteur (pub seulement) : essai du lecteur suivant…");
+                throw new InvalidDataException("Aucune vidéo valable vue sur ce lecteur : essai du lecteur suivant…");
             if (bestD.Length > 0) { job.MediaUrl = bestD; return; }
             job.MediaUrl = ""; job.Kind = MediaKind.Unknown;
         }
