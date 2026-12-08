@@ -35,6 +35,18 @@ public sealed class MediaSniffer
 
     public List<MediaInfo> Snapshot() { lock (_lock) return _found.ToList(); }
 
+    /// <summary>Vidéo trouvée autrement (lue dans la page du lecteur) : ajoutée comme si elle était passée sur le réseau.</summary>
+    public void AddFound(string url, MediaKind kind, string referer)
+    {
+        var info = new MediaInfo { Url = url, Kind = kind, Referer = referer, PageUrl = PageUrl, Height = UrlTools.QualityIn(url) };
+        lock (_lock)
+        {
+            if (_found.Any(m => m.Url == url)) return;
+            _found.Add(info);
+        }
+        try { Found?.Invoke(info); } catch { }
+    }
+
     private void Inspect(CoreWebView2WebResourceResponseReceivedEventArgs e)
     {
         string url = e.Request.Uri;

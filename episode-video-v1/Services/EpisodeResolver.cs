@@ -111,6 +111,62 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
     /// <summary>Lecteur qui vient de marcher sur un site : les autres épisodes en cours y passent tout de suite.</summary>
     public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> LiveGood = new();
     private static readonly System.Net.Http.HttpClient Probe = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly System.Net.Http.HttpClient PlayerHttp = new(new System.Net.Http.SocketsHttpHandler { AutomaticDecompression = System.Net.DecompressionMethods.All, AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(20) };
+    private const string ChromeUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+    /// <summary>Voie rapide : la page du lecteur (iframe) contient souvent l'adresse de la vidéo en clair ou « packée ».
+    /// On la lit directement (2 requêtes, aucune pub), sans attendre que le lecteur démarre.</summary>
+    private static async Task ExtractFromPlayerAsync(string frameUrl, string pageUrl, MediaSniffer sniffer, int depth, CancellationToken token)
+    {
+        try
+        {
+            using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, frameUrl);
+            req.Headers.TryAddWithoutValidation("User-Agent", ChromeUa);
+            req.Headers.TryAddWithoutValidation("Referer", pageUrl);
+            req.Headers.TryAddWithoutValidation("Accept", "text/html,*/*");
+            using var r = await PlayerHttp.SendAsync(req, token);
+            if (!r.IsSuccessStatusCode) return;
+            string html = await r.Content.ReadAsStringAsync(token);
+            if (html.Length > 3_000_000) html = html[..3_000_000];
+            html = Unpack(html) + "\n" + html;
+            html = html.Replace("\\/", "/").Replace("\\u002F", "/", StringComparison.OrdinalIgnoreCase);
+            int n = 0;
+            foreach (Match m in Regex.Matches(html, @"https?://[^""'\s<>()\\]+?\.(m3u8|mp4|mpd)(\?[^""'\s<>()\\]*)?", RegexOptions.IgnoreCase))
+            {
+                string u = m.Value;
+                if (Regex.IsMatch(u, @"(ads?|vast|preroll|promo|banner)[/_.-]", RegexOptions.IgnoreCase)) continue;
+                var kind = m.Groups[1].Value.ToLowerInvariant() switch { "m3u8" => MediaKind.Hls, "mpd" => MediaKind.Dash, _ => MediaKind.Direct };
+                sniffer.AddFound(u, kind, frameUrl);
+                if (++n >= 6) break;
+            }
+            if (n > 0) StartupLogger.Log("RESOLVE", $"voie rapide : {n} flux lus dans la page du lecteur {new Uri(frameUrl).Host}");
+            // lecteur dans un lecteur : un niveau de plus
+            if (n == 0 && depth < 1)
+                foreach (Match f in Regex.Matches(html, @"<iframe[^>]+src=[""'](https?://[^""']+)[""']", RegexOptions.IgnoreCase).Take(2))
+                    await ExtractFromPlayerAsync(f.Groups[1].Value, frameUrl, sniffer, depth + 1, token);
+        }
+        catch { }
+    }
+
+    /// <summary>Décode les scripts « eval(function(p,a,c,k,e,d)… » (P.A.C.K.E.R.) utilisés par beaucoup de lecteurs.</summary>
+    private static string Unpack(string html)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (Match m in Regex.Matches(html, @"}\('(.*?)',\s*(\d+),\s*(\d+),\s*'(.*?)'\.split\('\|'\)", RegexOptions.Singleline))
+        {
+            try
+            {
+                string p = m.Groups[1].Value.Replace("\\'", "'"); int a = int.Parse(m.Groups[2].Value), c = int.Parse(m.Groups[3].Value);
+                string[] k = m.Groups[4].Value.Split('|');
+                string Base(int v) { const string d = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"; if (v == 0) return "0"; var s2 = ""; while (v > 0) { s2 = d[v % a] + s2; v /= a; } return s2; }
+                var dict = new Dictionary<string, string>();
+                for (int i = c - 1; i >= 0; i--) { string key = Base(i); dict[key] = i < k.Length && k[i].Length > 0 ? k[i] : key; }
+                sb.AppendLine(Regex.Replace(p, @"\b\w+\b", w => dict.TryGetValue(w.Value, out var v2) ? v2 : w.Value));
+            }
+            catch { }
+        }
+        return sb.ToString();
+    }
 
     /// <summary>Durée d'un flux HLS (en secondes) — une pub dure quelques secondes, un épisode plusieurs minutes.</summary>
     private static async Task<double> HlsSeconds(MediaInfo m)
@@ -295,6 +351,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             string serverName = "", lastSig = "";
             DateTime? lastSkip = null;
             DateTime serverStart = DateTime.Now;
+            var triedFrames = new HashSet<string>();
             string siteKey = Uri.TryCreate(url, UriKind.Absolute, out var su) ? SiteRoot(su.Host) : url;
             int closes = 0;
             double minSec = Math.Max(45, Recipes.MinSeconds(url, 45));
@@ -375,6 +432,18 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                     catch { return false; }
                 });
                 if (skipped) { lastSkip = DateTime.Now; firstFound = null; StartupLogger.Log("RESOLVE", $"{url} : pub passée (Skip)"); }
+                // voie rapide : on lit directement la page de chaque nouveau lecteur (iframe) au lieu d'attendre qu'il joue
+                if (triedFrames.Count < 8)
+                {
+                    string fr = await Ui(async () => { try { return await s.View.CoreWebView2.ExecuteScriptAsync("JSON.stringify([].map.call(document.querySelectorAll('iframe'),function(f){return f.src;}).filter(function(u){return /^https?:/.test(u);}))"); } catch { return ""; } });
+                    try
+                    {
+                        foreach (var src in JsonSerializer.Deserialize<string[]>(JsonSerializer.Deserialize<string>(fr) ?? "[]") ?? Array.Empty<string>())
+                            if (triedFrames.Add(src) && !src.Contains("about:")) await ExtractFromPlayerAsync(src, url, s.Sniffer, 0, token);
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch { }
+                }
                 var found = s.Sniffer.Snapshot();
                 // un seul lecteur et toujours aucune vidéo après 50 s : inutile d'attendre 2 minutes
                 if (found.Count == 0 && serverCount >= 0 && serverCount <= 1 && (DateTime.Now - start).TotalSeconds > 50) { StartupLogger.Log("RESOLVE", $"{url} : aucune vidéo après 50 s, un seul lecteur"); break; }
