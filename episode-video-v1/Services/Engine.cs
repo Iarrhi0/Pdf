@@ -654,9 +654,33 @@ public sealed class Tools
     }
 
     /// <summary>Durée (s) d'un fichier ou d'une URL via ffmpeg ; -1 si inconnue.</summary>
+    /// <summary>Jamais plus de 2 petits ffmpeg (lecture de durée) en même temps, et 1 seule réduction : sinon Windows
+    /// manque de ressources et plus aucun programme ne démarre (erreur 0xc0000142, même pour Chrome).</summary>
+    private static readonly SemaphoreSlim ProbeGate = new(2, 2), ReduceGate = new(1, 1);
+
+    /// <summary>Ferme les ffmpeg / yt-dlp restés ouverts (anciennes versions, plantage).</summary>
+    public static void KillOrphans()
+    {
+        foreach (var name in new[] { "ffmpeg", "yt-dlp", "aria2c" })
+            foreach (var p in Process.GetProcessesByName(name))
+                try
+                {
+                    string path = p.MainModule?.FileName ?? "";
+                    if (path.StartsWith(AppPaths.Tools, StringComparison.OrdinalIgnoreCase)) { p.Kill(true); StartupLogger.Log("OUTILS", $"{name} resté ouvert fermé (pid {p.Id})"); }
+                }
+                catch { }
+                finally { p.Dispose(); }
+    }
+
     public async Task<double> DurationAsync(string input, string referer, string userAgent, CancellationToken token)
     {
         if (Ffmpeg == null) return -1;
+        await ProbeGate.WaitAsync(token);
+        try { return await DurationCoreAsync(input, referer, userAgent, token); } finally { ProbeGate.Release(); }
+    }
+
+    private async Task<double> DurationCoreAsync(string input, string referer, string userAgent, CancellationToken token)
+    {
         try
         {
             var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
@@ -685,24 +709,35 @@ public sealed class Tools
     public async Task<int> HeightAsync(string file, CancellationToken token)
     {
         if (Ffmpeg == null) return -1;
+        await ProbeGate.WaitAsync(token);
         try
         {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
             var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
             psi.ArgumentList.Add("-nostdin"); psi.ArgumentList.Add("-hide_banner"); psi.ArgumentList.Add("-i"); psi.ArgumentList.Add(file);
             using var p = Process.Start(psi)!;
-            string err = await p.StandardError.ReadToEndAsync(token);
-            await p.WaitForExitAsync(token);
+            string err;
+            try { err = await p.StandardError.ReadToEndAsync(cts.Token); await p.WaitForExitAsync(cts.Token); }
+            catch (OperationCanceledException) { try { p.Kill(true); } catch { } token.ThrowIfCancellationRequested(); return -1; }
             var m = Regex.Match(err, @"Video:.*?,\s*(\d{2,5})x(\d{2,5})");
             return m.Success ? int.Parse(m.Groups[2].Value) : -1;
         }
         catch (OperationCanceledException) { throw; }
         catch { return -1; }
+        finally { ProbeGate.Release(); }
     }
 
     /// <summary>Réduit la vidéo à la hauteur voulue (H.264 CRF 28 + AAC 96 kb/s) : 20 min en 360p ≈ 60 à 100 Mo.</summary>
     public async Task<bool> ReduceAsync(string input, string output, int height, double seconds, Action<int> progress, CancellationToken token)
     {
         if (Ffmpeg == null) return false;
+        await ReduceGate.WaitAsync(token);
+        try { return await ReduceCoreAsync(input, output, height, seconds, progress, token); } finally { ReduceGate.Release(); }
+    }
+
+    private async Task<bool> ReduceCoreAsync(string input, string output, int height, double seconds, Action<int> progress, CancellationToken token)
+    {
         // -nostdin : sinon ffmpeg peut attendre le clavier et rester bloqué à 0 Ko (lancé depuis une appli sans console)
         var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardInput = true };
         foreach (var a in new[] { "-nostdin", "-y", "-hide_banner", "-i", input, "-vf", $"scale=-2:{height}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",

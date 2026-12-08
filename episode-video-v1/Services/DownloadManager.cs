@@ -374,7 +374,7 @@ public sealed class DownloadManager : IDisposable
                     string src = Path.Combine(work, "source" + Path.GetExtension(final));
                     string small = Path.Combine(work, "reduit.mp4");
                     File.Move(final, src, true);
-                    Set(job, gen, JobState.Engine5, $"Réduction {h}p → {job.Quality}p (fichier plus léger)…");
+                    Set(job, gen, JobState.Engine5, $"Réduction {h}p → {job.Quality}p : en attente (une réduction à la fois)…");
                     long before = len;
                     bool ok = false;
                     try { ok = await _tools.ReduceAsync(src, small, job.Quality, secs, pct => { if (job.Generation == gen) { job.Phase = $"Réduction {h}p → {job.Quality}p • {pct} %"; NotifyThrottled(); } }, token); }
