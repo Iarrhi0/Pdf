@@ -656,7 +656,8 @@ public sealed class Tools
     /// <summary>Durée (s) d'un fichier ou d'une URL via ffmpeg ; -1 si inconnue.</summary>
     /// <summary>Jamais plus de 2 petits ffmpeg (lecture de durée) en même temps, et 1 seule réduction : sinon Windows
     /// manque de ressources et plus aucun programme ne démarre (erreur 0xc0000142, même pour Chrome).</summary>
-    private static readonly SemaphoreSlim ProbeGate = new(2, 2), ReduceGate = new(1, 1);
+    private static readonly SemaphoreSlim ProbeGate = new(2, 2), ReduceGate = new(2, 2);
+    private static bool _qsvBroken;
 
     /// <summary>Ferme les ffmpeg / yt-dlp restés ouverts (anciennes versions, plantage).</summary>
     public static void KillOrphans()
@@ -733,19 +734,31 @@ public sealed class Tools
     {
         if (Ffmpeg == null) return false;
         await ReduceGate.WaitAsync(token);
-        try { return await ReduceCoreAsync(input, output, height, seconds, progress, token); } finally { ReduceGate.Release(); }
+        try
+        {
+            // 1) puce vidéo Intel (Quick Sync) : 5 à 10 fois plus rapide, presque sans processeur ; 2) sinon logiciel (x264)
+            if (!_qsvBroken)
+            {
+                if (await ReduceCoreAsync(input, output, height, seconds, progress, true, token)) return true;
+                _qsvBroken = true; StartupLogger.Log("DL", "Quick Sync indisponible : réduction logicielle");
+            }
+            return await ReduceCoreAsync(input, output, height, seconds, progress, false, token);
+        }
+        finally { ReduceGate.Release(); }
     }
 
-    private async Task<bool> ReduceCoreAsync(string input, string output, int height, double seconds, Action<int> progress, CancellationToken token)
+    private async Task<bool> ReduceCoreAsync(string input, string output, int height, double seconds, Action<int> progress, bool qsv, CancellationToken token)
     {
         // -nostdin : sinon ffmpeg peut attendre le clavier et rester bloqué à 0 Ko (lancé depuis une appli sans console)
         var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardInput = true };
-        foreach (var a in new[] { "-nostdin", "-y", "-hide_banner", "-i", input, "-vf", $"scale=-2:{height}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
-                                  "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", output })
+        int kb = height <= 360 ? 300 : height <= 480 ? 450 : height <= 720 ? 900 : 1700;
+        var video = qsv
+            ? new[] { "-vf", $"scale=-2:{height},format=nv12", "-c:v", "h264_qsv", "-preset", "veryfast", "-b:v", $"{kb}k", "-maxrate", $"{kb * 3 / 2}k", "-bufsize", $"{kb * 3}k" }
+            : new[] { "-vf", $"scale=-2:{height}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-threads", "0" };
+        foreach (var a in new[] { "-nostdin", "-y", "-hide_banner", "-i", input }.Concat(video).Concat(new[] { "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", output }))
             psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
         try { p.StandardInput.Close(); } catch { }
-        try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
         var last = DateTime.Now;
         // garde-fou : plus aucune progression pendant 2 min → arrêt, le fichier d'origine est gardé

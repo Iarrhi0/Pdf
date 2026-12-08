@@ -25,7 +25,7 @@ public static class JobStateExtensions
         JobState.Render => "Analyse",
         JobState.Engine5 => "Préparation",
         JobState.Download => "Téléchargement",
-        JobState.Pdf => "Création PDF",
+        JobState.Pdf => "Réduction",
         JobState.Paused => "En pause",
         JobState.Saved => "Terminé",
         JobState.Error => "Erreur",

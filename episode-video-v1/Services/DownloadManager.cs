@@ -374,10 +374,11 @@ public sealed class DownloadManager : IDisposable
                     string src = Path.Combine(work, "source" + Path.GetExtension(final));
                     string small = Path.Combine(work, "reduit.mp4");
                     File.Move(final, src, true);
-                    Set(job, gen, JobState.Engine5, $"Réduction {h}p → {job.Quality}p : en attente (une réduction à la fois)…");
+                    Set(job, gen, JobState.Pdf, $"Réduction {h}p → {job.Quality}p : en attente de son tour (2 à la fois)…");
+                    job.TotalBytes = 100; job.ReceivedBytes = 0;
                     long before = len;
                     bool ok = false;
-                    try { ok = await _tools.ReduceAsync(src, small, job.Quality, secs, pct => { if (job.Generation == gen) { job.Phase = $"Réduction {h}p → {job.Quality}p • {pct} %"; NotifyThrottled(); } }, token); }
+                    try { ok = await _tools.ReduceAsync(src, small, job.Quality, secs, pct => { if (job.Generation == gen) { job.Phase = $"Réduction {h}p → {job.Quality}p • {pct} %"; job.ReceivedBytes = pct; NotifyThrottled(); } }, token); }
                     catch { File.Move(src, final, true); throw; }
                     string dest = Path.ChangeExtension(final, ".mp4");
                     if (ok)
@@ -385,11 +386,11 @@ public sealed class DownloadManager : IDisposable
                         File.Move(small, dest, true);
                         try { File.Delete(src); } catch { }
                         if (!string.Equals(dest, final, StringComparison.OrdinalIgnoreCase)) try { File.Delete(final); } catch { }
-                        final = dest; len = new FileInfo(final).Length;
+                        final = dest; len = new FileInfo(final).Length; job.ReceivedBytes = job.TotalBytes = len;
                         job.QualityLabel = job.Quality + "p";
                         StartupLogger.Log("DL", $"{job.Title} : réduit {h}p → {job.Quality}p, {before / 1048576} Mo → {len / 1048576} Mo");
                     }
-                    else { try { File.Delete(small); } catch { } File.Move(src, final, true); StartupLogger.Log("DL", $"{job.Title} : réduction impossible, fichier d'origine gardé"); }
+                    else { job.ReceivedBytes = job.TotalBytes = len; try { File.Delete(small); } catch { } File.Move(src, final, true); StartupLogger.Log("DL", $"{job.Title} : réduction impossible, fichier d'origine gardé"); }
                 }
             }
 
