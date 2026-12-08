@@ -77,7 +77,7 @@ public sealed class MainForm : ThemedForm
         };
         BuildUi();
         BuildTray();
-        Shown += async (_, _) => { ApplySplitter(); await InitAsync(); };
+        Shown += async (_, _) => { ApplySplitter(); ShowCrashReport(); await InitAsync(); };
         FormClosing += OnClosing;
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized && _settings.MinimizeToTray) Hide(); };
         _timer.Tick += (_, _) => { if (_dirty || (DateTime.Now - _lastRefresh).TotalSeconds >= 2) Refresh2(); };
@@ -538,6 +538,22 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
 
     private int Quality => Q.Of(_quality);
 
+    /// <summary>L'appli s'est fermée la dernière fois : rapport montré, copiable pour me l'envoyer.</summary>
+    private void ShowCrashReport()
+    {
+        try
+        {
+            string f = System.IO.Path.Combine(StartupLogger.LogDirectory, "plantage.txt");
+            if (!System.IO.File.Exists(f)) return;
+            string txt = System.IO.File.ReadAllText(f);
+            System.IO.File.Move(f, System.IO.Path.Combine(StartupLogger.LogDirectory, $"plantage-{DateTime.Now:yyyyMMdd-HHmmss}.txt"), true);
+            if (MessageBox.Show(this, "L'appli s'est fermée toute seule la dernière fois.\n\nCopier le rapport pour l'envoyer ?", "Episode Search Video",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                Clipboard.SetText(txt);
+        }
+        catch { }
+    }
+
     private string _learnedServerFor = "";
 
     /// <summary>La vidéo joue dans le navigateur : on retient le lecteur choisi (ex. « Lecteur 2 ») pour tous les épisodes.</summary>
@@ -814,7 +830,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         if (secs >= 0.5) { long b = _downloads.TotalBytes; _speed = _speed * 0.5 + (b - _lastBytes) / secs * 0.5; _lastBytes = b; _lastSample = DateTime.Now; }
         var cpu = _cpu.Sample();
         _footerLeft.Text = $"↓ {Theme.FormatBytes(_speed)}/s{(_settings.SpeedLimitKBps > 0 ? $" (limite {_settings.SpeedLimitKBps} Ko/s)" : "")}   •   Reçu : {Theme.FormatBytes(_downloads.TotalBytes)}   •   {act}/{_settings.MaxParallel} actifs   •   Pubs bloquées : {_ads.Blocked:N0}";
-        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V2.7 (08/12) By Iarrhi";
+        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V2.8 (08/12) By Iarrhi";
         Text = act > 0 ? $"Episode Search Video — {act} en cours" : "Episode Search Video";
         Detail();
     }

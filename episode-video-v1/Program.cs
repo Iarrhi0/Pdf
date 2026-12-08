@@ -18,6 +18,17 @@ internal static class Program
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => StartupLogger.Log("UI", e.Exception);
         TaskScheduler.UnobservedTaskException += (_, e) => { StartupLogger.Log("TASK", e.Exception); e.SetObserved(); };
+        // erreur hors de la fenêtre : on écrit un rapport (montré et copiable au prochain démarrage)
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            try
+            {
+                System.IO.File.WriteAllText(System.IO.Path.Combine(StartupLogger.LogDirectory, "plantage.txt"),
+                    $"Episode Search Video V2.8 • {DateTime.Now:dd/MM/yyyy HH:mm:ss} • Windows {Environment.OSVersion.Version}\r\n{e.ExceptionObject}");
+                StartupLogger.Log("PLANTAGE", e.ExceptionObject?.ToString() ?? "?");
+            }
+            catch { }
+        };
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);

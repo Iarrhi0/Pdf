@@ -70,7 +70,7 @@ public static class MediaCheck
                 if (!lines[i].StartsWith("#EXT-X-STREAM-INF")) continue;
                 var bw = Regex.Match(lines[i], @"BANDWIDTH=(\d+)"); var res = Regex.Match(lines[i], @"RESOLUTION=\d+x(\d+)");
                 int h = res.Success ? int.Parse(res.Groups[1].Value) : 0;
-                if (!m.Variants.Any(v => v.H == h && v.Bw == (bw.Success ? long.Parse(bw.Groups[1].Value) : 0))) m.Variants.Add((h, bw.Success ? long.Parse(bw.Groups[1].Value) : 0));
+                lock (m.Variants) if (!m.Variants.Any(v => v.H == h && v.Bw == (bw.Success ? long.Parse(bw.Groups[1].Value) : 0))) m.Variants.Add((h, bw.Success ? long.Parse(bw.Groups[1].Value) : 0));
                 string next = lines.Skip(i + 1).FirstOrDefault(x => x.Length > 0 && !x.StartsWith("#")) ?? "";
                 if (next.Length == 0 || h < bestH) continue;
                 bestH = h; bandwidth = bw.Success ? long.Parse(bw.Groups[1].Value) : 0;

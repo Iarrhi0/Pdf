@@ -33,9 +33,11 @@ public sealed class MediaInfo
     /// <summary>Étiquette pour la qualité choisie : taille réelle de la version qui sera téléchargée.</summary>
     public string LabelFor(int quality)
     {
-        if (quality <= 0 || Variants.Count == 0 || Seconds <= 0) return Label;
-        var pick = Variants.Where(v => v.H > 0 && v.H <= quality).OrderByDescending(v => v.H).ThenByDescending(v => v.Bw).Select(v => ((int H, long Bw)?)v).FirstOrDefault()
-                   ?? Variants.OrderBy(v => v.H == 0 ? int.MaxValue : v.H).ThenBy(v => v.Bw).First();
+        (int H, long Bw)[] vs;
+        lock (Variants) vs = Variants.ToArray();
+        if (quality <= 0 || vs.Length == 0 || Seconds <= 0) return Label;
+        var pick = vs.Where(v => v.H > 0 && v.H <= quality).OrderByDescending(v => v.H).ThenByDescending(v => v.Bw).Select(v => ((int H, long Bw)?)v).FirstOrDefault()
+                   ?? vs.OrderBy(v => v.H == 0 ? int.MaxValue : v.H).ThenBy(v => v.Bw).First();
         long size = (long)(pick.Bw / 8.0 * Seconds);
         string s = $"HLS {(pick.H > 0 ? pick.H + "p" : "")} • {(int)(Seconds / 60)}:{(int)(Seconds % 60):00} • ≈{size / 1048576.0:0} Mo";
         if (pick.H > quality + 40) s += $" → réduit en {quality}p (≈{EstimateReduced(quality, Seconds) / 1048576.0:0} Mo)";
