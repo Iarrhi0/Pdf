@@ -278,7 +278,8 @@ public sealed class DownloadManager : IDisposable
                 targetNoExt += $" ({job.Id})";
 
             // 1) trouver le flux si besoin
-            if (string.IsNullOrEmpty(job.MediaUrl) || job.Kind == MediaKind.Unknown) await ResolveAsync(job, gen, token);
+            bool leftover = Directory.Exists(WorkDir(job)) && Directory.GetFiles(WorkDir(job), "source.*").Any(f => new FileInfo(f).Length > 1_000_000);
+            if (!leftover && (string.IsNullOrEmpty(job.MediaUrl) || job.Kind == MediaKind.Unknown)) await ResolveAsync(job, gen, token);
 
             string cookie = "";
             try { cookie = await _cookies(job.MediaUrl.Length > 0 ? job.MediaUrl : job.Url); } catch { }
@@ -294,11 +295,22 @@ public sealed class DownloadManager : IDisposable
             string final;
             try
             {
-                await ChooseBestStreamAsync(job, ctx);
-                KeepOrClearWork(job, work);
-                CheckNotOtherEpisode(job);
-                Set(job, gen, JobState.Download, $"Téléchargement • {job.Kind} • {job.QualityLabel}");
-                final = await Download(job, ctx, targetNoExt);
+                // vidéo déjà téléchargée dont la réduction a été interrompue : on la reprend sans retélécharger
+                string? left = Directory.GetFiles(work, "source.*").FirstOrDefault(f => new FileInfo(f).Length > 1_000_000);
+                if (left != null)
+                {
+                    final = targetNoExt + Path.GetExtension(left);
+                    File.Move(left, final, true);
+                    StartupLogger.Log("DL", $"{job.Title} : vidéo déjà reçue, reprise à la réduction");
+                }
+                else
+                {
+                    await ChooseBestStreamAsync(job, ctx);
+                    KeepOrClearWork(job, work);
+                    CheckNotOtherEpisode(job);
+                    Set(job, gen, JobState.Download, $"Téléchargement • {job.Kind} • {job.QualityLabel}");
+                    final = await Download(job, ctx, targetNoExt);
+                }
             }
             catch (Exception ex) when (ex is HttpRequestException or InvalidDataException && !token.IsCancellationRequested && job.Kind != MediaKind.YtDlp)
             {

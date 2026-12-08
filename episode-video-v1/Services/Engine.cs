@@ -660,7 +660,7 @@ public sealed class Tools
         try
         {
             var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
-            psi.ArgumentList.Add("-hide_banner");
+            psi.ArgumentList.Add("-nostdin"); psi.ArgumentList.Add("-hide_banner");
             if (input.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             {
                 if (userAgent.Length > 0) { psi.ArgumentList.Add("-user_agent"); psi.ArgumentList.Add(userAgent); }
@@ -688,7 +688,7 @@ public sealed class Tools
         try
         {
             var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
-            psi.ArgumentList.Add("-hide_banner"); psi.ArgumentList.Add("-i"); psi.ArgumentList.Add(file);
+            psi.ArgumentList.Add("-nostdin"); psi.ArgumentList.Add("-hide_banner"); psi.ArgumentList.Add("-i"); psi.ArgumentList.Add(file);
             using var p = Process.Start(psi)!;
             string err = await p.StandardError.ReadToEndAsync(token);
             await p.WaitForExitAsync(token);
@@ -703,31 +703,61 @@ public sealed class Tools
     public async Task<bool> ReduceAsync(string input, string output, int height, double seconds, Action<int> progress, CancellationToken token)
     {
         if (Ffmpeg == null) return false;
-        var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
-        foreach (var a in new[] { "-y", "-hide_banner", "-i", input, "-vf", $"scale=-2:{height}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+        // -nostdin : sinon ffmpeg peut attendre le clavier et rester bloqué à 0 Ko (lancé depuis une appli sans console)
+        var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardInput = true };
+        foreach (var a in new[] { "-nostdin", "-y", "-hide_banner", "-i", input, "-vf", $"scale=-2:{height}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
                                   "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", output })
             psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
+        try { p.StandardInput.Close(); } catch { }
         try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var last = DateTime.Now;
+        // garde-fou : plus aucune progression pendant 2 min → arrêt, le fichier d'origine est gardé
+        _ = Task.Run(async () =>
+        {
+            while (!cts.IsCancellationRequested && !p.HasExited)
+            {
+                await Task.Delay(5000);
+                if ((DateTime.Now - last).TotalSeconds > 120) { StartupLogger.Log("DL", "réduction bloquée depuis 2 min : arrêt"); try { p.Kill(true); } catch { } break; }
+            }
+        });
+        var tail = new System.Text.StringBuilder();
         try
         {
-            string? line;
             var rx = new Regex(@"time=(\d+):(\d+):(\d+(?:\.\d+)?)");
-            while ((line = await p.StandardError.ReadLineAsync(token)) != null)
+            var buf = new char[4096];
+            int n;
+            var line = new System.Text.StringBuilder();
+            while ((n = await p.StandardError.ReadAsync(buf.AsMemory(), cts.Token)) > 0)
             {
-                var m = rx.Match(line);
-                if (m.Success && seconds > 0)
-                    progress((int)Math.Min(99, (int.Parse(m.Groups[1].Value) * 3600 + int.Parse(m.Groups[2].Value) * 60 + double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture)) * 100 / seconds));
+                for (int i = 0; i < n; i++)
+                {
+                    char ch = buf[i];
+                    if (ch != '\r' && ch != '\n') { line.Append(ch); continue; }
+                    string l = line.ToString(); line.Clear();
+                    if (l.Length == 0) continue;
+                    tail.AppendLine(l); if (tail.Length > 4000) tail.Remove(0, tail.Length - 4000);
+                    var m = rx.Match(l);
+                    if (m.Success && seconds > 0)
+                    {
+                        last = DateTime.Now;
+                        progress((int)Math.Min(99, (int.Parse(m.Groups[1].Value) * 3600 + int.Parse(m.Groups[2].Value) * 60 + double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture)) * 100 / seconds));
+                    }
+                }
             }
-            await p.WaitForExitAsync(token);
+            await p.WaitForExitAsync(cts.Token);
         }
         catch (OperationCanceledException) { try { p.Kill(true); } catch { } try { File.Delete(output); } catch { } throw; }
-        return p.ExitCode == 0 && File.Exists(output) && new FileInfo(output).Length > 100_000;
+        finally { cts.Cancel(); }
+        bool ok = p.ExitCode == 0 && File.Exists(output) && new FileInfo(output).Length > 100_000;
+        if (!ok) StartupLogger.Log("DL", "réduction en échec : " + tail.ToString().Split('\n').LastOrDefault(x => x.Trim().Length > 0));
+        return ok;
     }
 
     public async Task RunFfmpegAsync(string video, string? audio, string output, CancellationToken token)
     {
-        var args = new List<string> { "-y", "-hide_banner", "-loglevel", "error", "-i", video };
+        var args = new List<string> { "-nostdin", "-y", "-hide_banner", "-loglevel", "error", "-i", video };
         if (audio != null) { args.Add("-i"); args.Add(audio); args.AddRange(new[] { "-map", "0:v:0", "-map", "1:a:0" }); }
         args.AddRange(new[] { "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", output });
         var psi = new ProcessStartInfo(Ffmpeg!) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
