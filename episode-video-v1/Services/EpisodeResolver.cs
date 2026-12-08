@@ -265,7 +265,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                     pc.IsMuted = true;
                     await pc.AddScriptToExecuteOnDocumentCreatedAsync(VisibleJs);
                     pc.Settings.AreDefaultScriptDialogsEnabled = false;
-                    sl.Sniffer.Attach(pc);
+                    sl.Sniffer.Attach(pc, false);
                     if (ads != null) ads.Attach(pc, _env!);
                     pc.NewWindowRequested += (_, x) => x.Handled = true;
                     pc.NavigationCompleted += async (_, _) => { try { await pc.ExecuteScriptAsync(AutoPlayJs); } catch { } };
@@ -277,7 +277,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 catch { e.Handled = true; }
                 finally { def.Complete(); }
             };
-            slot.Sniffer.Attach(core);
+            slot.Sniffer.Attach(core, false); // la recherche vide la liste elle-même quand il faut
             if (ads != null) ads.Attach(core, _env);
             core.NavigationStarting += (_, e) =>
             {

@@ -19,9 +19,11 @@ public sealed class MediaSniffer
     public event Action<MediaInfo>? Found;
     public string PageUrl { get; private set; } = "";
 
-    public void Attach(CoreWebView2 core)
+    /// <param name="resetOnNavigate">false pour une fenêtre de pub ou une fenêtre cachée : sa navigation ne doit JAMAIS
+    /// effacer les vidéos déjà trouvées (c'était le bug : chaque pub ouverte vidait la liste → « 0 flux vus »).</param>
+    public void Attach(CoreWebView2 core, bool resetOnNavigate = true)
     {
-        core.NavigationStarting += (_, e) => { if (!e.IsRedirected) Reset(e.Uri); };
+        if (resetOnNavigate) core.NavigationStarting += (_, e) => { if (!e.IsRedirected) Reset(e.Uri); };
         core.WebResourceResponseReceived += (_, e) =>
         {
             try { Inspect(e); } catch { }

@@ -40,14 +40,14 @@ public sealed class MediaInfo
                    ?? vs.OrderBy(v => v.H == 0 ? int.MaxValue : v.H).ThenBy(v => v.Bw).First();
         long size = (long)(pick.Bw / 8.0 * Seconds);
         string s = $"HLS {(pick.H > 0 ? pick.H + "p" : "")} • {(int)(Seconds / 60)}:{(int)(Seconds % 60):00} • ≈{size / 1048576.0:0} Mo";
-        if (pick.H > quality + 40) s += $" (le site n'a pas de {quality}p : plus petite qualité proposée)";
+        if (pick.H > quality + 40) s += quality == 240 ? $" → réduit en 240p (≈{EstimateReduced(240, Seconds) / 1048576.0:0} Mo)" : $" (le site n'a pas de {quality}p : plus petite qualité proposée)";
         return s + (Checked ? (Seconds < 60 ? " • pub ?" : " ✓") : "");
     }
 
     /// <summary>Taille d'une vidéo réencodée (H.264 CRF 28 + AAC 96 kb/s) à cette hauteur.</summary>
     public static long EstimateReduced(int height, double seconds)
     {
-        double kbps = height <= 360 ? 270 : height <= 480 ? 420 : height <= 720 ? 800 : 1500;
+        double kbps = height <= 240 ? 220 : height <= 360 ? 270 : height <= 480 ? 420 : height <= 720 ? 800 : 1500;
         return (long)((kbps + 96) * 1000 / 8 * seconds);
     }
 }

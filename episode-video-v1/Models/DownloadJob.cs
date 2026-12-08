@@ -45,6 +45,8 @@ public sealed class DownloadJob
     public string Target { get; set; } = "";
     public double SpeedBps { get; set; }
     public int AutoRetries { get; set; }
+    /// <summary>VOSTFR introuvable → déjà essayé en VF (ou l'inverse).</summary>
+    public bool LangTried { get; set; }
     public double Order { get; set; }
     public DateTime AddedAt { get; set; } = DateTime.Now;
     public DateTime? FinishedAt { get; set; }

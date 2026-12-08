@@ -8,6 +8,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using EpisodeSearchVideo.Models;
@@ -363,7 +364,7 @@ public sealed class DownloadManager : IDisposable
             }
 
             // le site n'a pas la qualité choisie (ex. que du 1080p) : réduction à la qualité voulue → fichier léger
-            if (_settings.ReduceSize && job.Quality > 0 && _tools.Ffmpeg != null && secs > 0)
+            if ((_settings.ReduceSize || job.Quality == 240) && job.Quality > 0 && _tools.Ffmpeg != null && secs > 0) // 240p choisi : version légère (~50 Mo / 20 min) même si le site ne l'a pas
             {
                 int h = await _tools.HeightAsync(final, token);
                 if (h > job.Quality + 40)
@@ -417,6 +418,18 @@ public sealed class DownloadManager : IDisposable
             if (ex is InvalidDataException or HttpRequestException or IOException or NeedToolException) { job.MediaUrl = ""; job.Kind = MediaKind.Unknown; job.Alternates.Clear(); NextSource(job); } // prochain essai : autre source
             if (ex is NeedToolException && job.AutoRetries < 1) fatal = false; // une seule nouvelle tentative : sinon l'épisode resterait des minutes en « Analyse »
             StartupLogger.Log("DL", $"{job.Series} {job.Title} : erreur {ex.GetType().Name} : {ex.Message}");
+            // VOSTFR introuvable après 2 essais : on essaie la VF (ou l'inverse), la vidéo qui existe
+            string? otherLang = job.LangTried || job.AutoRetries < 2 ? null : SwitchLang(job.Url);
+            if (otherLang != null && !_life.IsCancellationRequested)
+            {
+                bool toVf = Regex.IsMatch(otherLang, @"(^|[/\-_])vf([/\-_.]|$)", RegexOptions.IgnoreCase);
+                StartupLogger.Log("DL", $"{job.Title} : {(toVf ? "VOSTFR" : "VF")} introuvable → essai en {(toVf ? "VF" : "VOSTFR")} : {otherLang}");
+                job.LangTried = true; job.Url = otherLang; job.AutoRetries = 0; job.ServerTry = -1;
+                if (!job.Title.Contains(toVf ? "(VF)" : "(VOSTFR)")) job.Title += toVf ? " (VF)" : " (VOSTFR)";
+                job.Error = ""; job.State = JobState.Queued; job.Phase = toVf ? "VOSTFR introuvable → essai en VF" : "VF introuvable → essai en VOSTFR";
+                Notify(true);
+                return;
+            }
             if (!fatal && job.AutoRetries < _settings.AutoRetry && !_life.IsCancellationRequested)
             {
                 job.AutoRetries++;
@@ -432,6 +445,16 @@ public sealed class DownloadManager : IDisposable
             StartupLogger.Log("JOB", $"#{job.Id} {job.Url} : {ex.Message}");
             Notify(true);
         }
+    }
+
+    /// <summary>« …/saison1-vostfr/… » ↔ « …/saison1-vf/… » (même épisode dans l'autre langue), null si rien à changer.</summary>
+    private static string? SwitchLang(string url)
+    {
+        var m = Regex.Match(url, @"(?<=[/\-_])vostfr(?=[/\-_.?#]|$)", RegexOptions.IgnoreCase);
+        if (m.Success) return url[..m.Index] + "vf" + url[(m.Index + m.Length)..];
+        m = Regex.Match(url, @"(?<=[/\-_])vf(?=[/\-_.?#]|$)", RegexOptions.IgnoreCase);
+        if (m.Success) return url[..m.Index] + "vostfr" + url[(m.Index + m.Length)..];
+        return null;
     }
 
     private async Task<string> Download(DownloadJob job, DownloadContext ctx, string targetNoExt)

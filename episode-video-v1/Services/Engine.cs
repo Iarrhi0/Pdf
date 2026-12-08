@@ -751,7 +751,7 @@ public sealed class Tools
     {
         // -nostdin : sinon ffmpeg peut attendre le clavier et rester bloqué à 0 Ko (lancé depuis une appli sans console)
         var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardInput = true };
-        int kb = height <= 360 ? 300 : height <= 480 ? 450 : height <= 720 ? 900 : 1700;
+        int kb = height <= 240 ? 220 : height <= 360 ? 300 : height <= 480 ? 450 : height <= 720 ? 900 : 1700;
         var video = qsv
             ? new[] { "-vf", $"scale=-2:{height},format=nv12", "-c:v", "h264_qsv", "-preset", "veryfast", "-b:v", $"{kb}k", "-maxrate", $"{kb * 3 / 2}k", "-bufsize", $"{kb * 3}k" }
             : new[] { "-vf", $"scale=-2:{height}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-threads", "0" };
