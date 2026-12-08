@@ -356,20 +356,28 @@ public sealed class DownloadManager : IDisposable
                 int h = await _tools.HeightAsync(final, token);
                 if (h > job.Quality + 40)
                 {
-                    string small = Path.Combine(Path.GetDirectoryName(final)!, Path.GetFileNameWithoutExtension(final) + ".reduit.mp4");
+                    // tout se fait dans le dossier de travail : dans ton dossier, il n'y a jamais qu'UNE vidéo, déjà réduite
+                    try { File.Delete(Path.Combine(Path.GetDirectoryName(final)!, Path.GetFileNameWithoutExtension(final) + ".reduit.mp4")); } catch { }
+                    Directory.CreateDirectory(work);
+                    string src = Path.Combine(work, "source" + Path.GetExtension(final));
+                    string small = Path.Combine(work, "reduit.mp4");
+                    File.Move(final, src, true);
                     Set(job, gen, JobState.Engine5, $"Réduction {h}p → {job.Quality}p (fichier plus léger)…");
                     long before = len;
-                    bool ok = await _tools.ReduceAsync(final, small, job.Quality, secs, pct => { if (job.Generation == gen) { job.Phase = $"Réduction {h}p → {job.Quality}p • {pct} %"; NotifyThrottled(); } }, token);
+                    bool ok = false;
+                    try { ok = await _tools.ReduceAsync(src, small, job.Quality, secs, pct => { if (job.Generation == gen) { job.Phase = $"Réduction {h}p → {job.Quality}p • {pct} %"; NotifyThrottled(); } }, token); }
+                    catch { File.Move(src, final, true); throw; }
+                    string dest = Path.ChangeExtension(final, ".mp4");
                     if (ok)
                     {
-                        string dest = Path.ChangeExtension(final, ".mp4");
-                        try { File.Delete(final); } catch { }
                         File.Move(small, dest, true);
+                        try { File.Delete(src); } catch { }
+                        if (!string.Equals(dest, final, StringComparison.OrdinalIgnoreCase)) try { File.Delete(final); } catch { }
                         final = dest; len = new FileInfo(final).Length;
                         job.QualityLabel = job.Quality + "p";
                         StartupLogger.Log("DL", $"{job.Title} : réduit {h}p → {job.Quality}p, {before / 1048576} Mo → {len / 1048576} Mo");
                     }
-                    else { try { File.Delete(small); } catch { } StartupLogger.Log("DL", $"{job.Title} : réduction impossible, fichier d'origine gardé"); }
+                    else { try { File.Delete(small); } catch { } File.Move(src, final, true); StartupLogger.Log("DL", $"{job.Title} : réduction impossible, fichier d'origine gardé"); }
                 }
             }
 
