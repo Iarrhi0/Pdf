@@ -37,6 +37,8 @@ public sealed class AppSettings
     public bool BlockAds { get; set; } = true;
     /// <summary>Pare-pubs : les redirections vers un autre site partent dans une 2ᵉ fenêtre.</summary>
     public bool BlockRedirects { get; set; } = true;
+    /// <summary>Si le site n'a pas la qualité choisie (ex. 360p), la vidéo est réduite à l'enregistrement (fichier bien plus léger).</summary>
+    public bool ReduceSize { get; set; } = true;
 
     public string HomeUrl { get; set; } = "";
     public List<FavoriteItem> Favorites { get; set; } = new();

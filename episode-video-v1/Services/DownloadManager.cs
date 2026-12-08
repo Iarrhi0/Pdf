@@ -341,6 +341,29 @@ public sealed class DownloadManager : IDisposable
                 throw new InvalidDataException($"Même vidéo que « {twin.Title} » : le lecteur n'avait pas changé d'épisode. Nouvel essai…");
             }
 
+            // le site n'a pas la qualité choisie (ex. que du 1080p) : réduction à la qualité voulue → fichier léger
+            if (_settings.ReduceSize && job.Quality > 0 && _tools.Ffmpeg != null && secs > 0)
+            {
+                int h = await _tools.HeightAsync(final, token);
+                if (h > job.Quality + 40)
+                {
+                    string small = Path.Combine(Path.GetDirectoryName(final)!, Path.GetFileNameWithoutExtension(final) + ".reduit.mp4");
+                    Set(job, gen, JobState.Engine5, $"Réduction {h}p → {job.Quality}p (fichier plus léger)…");
+                    long before = len;
+                    bool ok = await _tools.ReduceAsync(final, small, job.Quality, secs, pct => { if (job.Generation == gen) { job.Phase = $"Réduction {h}p → {job.Quality}p • {pct} %"; NotifyThrottled(); } }, token);
+                    if (ok)
+                    {
+                        string dest = Path.ChangeExtension(final, ".mp4");
+                        try { File.Delete(final); } catch { }
+                        File.Move(small, dest, true);
+                        final = dest; len = new FileInfo(final).Length;
+                        job.QualityLabel = job.Quality + "p";
+                        StartupLogger.Log("DL", $"{job.Title} : réduit {h}p → {job.Quality}p, {before / 1048576} Mo → {len / 1048576} Mo");
+                    }
+                    else { try { File.Delete(small); } catch { } StartupLogger.Log("DL", $"{job.Title} : réduction impossible, fichier d'origine gardé"); }
+                }
+            }
+
             EnsureGen(job, gen);
             if (job.ClickRef.Length > 0 || job.ServerName.Length > 0) { GoodServer[HostOf(job.Url)] = job.LastServer; SaveGoodServers(); }
             job.ServerTry = -1; job.WorkSource = -1;
@@ -480,7 +503,19 @@ public sealed class DownloadManager : IDisposable
         Set(job, gen, JobState.Render, job.ClickRef.Length > 0 ? "Ouverture de l'épisode sur la page…" : "Recherche de la vidéo sur la page…");
         int startServer = job.ServerTry >= 0 ? job.ServerTry : GoodServer.GetValueOrDefault(HostOf(job.Url), 0);
         if (startServer > 0) Set(job, gen, JobState.Render, $"Essai d'une autre source (n° {startServer + 1})…");
-        var found = await _resolver.ResolveAsync(job.Url, token, job.ClickRef, startServer, (idx, name) => { job.LastServer = idx; job.ServerName = name; }, msg => { if (job.Generation == gen) { job.Phase = (job.AutoRetries > 0 ? $"Essai {job.AutoRetries + 1}/{_settings.AutoRetry + 1} • " : "") + msg; NotifyThrottled(); } });
+        // garde-fou : une recherche ne peut jamais bloquer plus de 5 min (la fenêtre cachée est alors libérée)
+        using var guard = CancellationTokenSource.CreateLinkedTokenSource(token);
+        guard.CancelAfter(TimeSpan.FromMinutes(5));
+        List<MediaInfo> found;
+        try
+        {
+            found = await _resolver.ResolveAsync(job.Url, guard.Token, job.ClickRef, startServer, (idx, name) => { job.LastServer = idx; job.ServerName = name; }, msg => { if (job.Generation == gen) { job.Phase = (job.AutoRetries > 0 ? $"Essai {job.AutoRetries + 1}/{_settings.AutoRetry + 1} • " : "") + msg; NotifyThrottled(); } });
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            StartupLogger.Log("RESOLVE", $"{job.Url} {job.ClickRef} : recherche arrêtée au bout de 5 min");
+            throw new InvalidDataException("Recherche trop longue (5 min) : essai d'une autre source…");
+        }
         EnsureGen(job, gen);
         found = found.Where(m => !AdUrls.ContainsKey(m.Url) && !job.BadMedia.Contains(m.Url)).ToList();
         // même hébergeur que la vraie vidéo apprise sur ce site : ces flux passent en premier (les autres = pubs probables)

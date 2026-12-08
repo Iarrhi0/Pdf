@@ -316,7 +316,7 @@ public sealed class MainForm : ThemedForm
             core.WebMessageReceived += (_, e) => { string m; try { m = e.TryGetWebMessageAsString(); } catch { return; } if (m.StartsWith("esv-key:")) BeginInvoke(new Action(() => WebKey(m[8..]))); };
 
             _header.SetStatus("Préparation du moteur…", Theme.Orange);
-            _resolver = new EpisodeResolver(this, _env, 3);
+            _resolver = new EpisodeResolver(this, _env, Math.Clamp(_settings.MaxParallel, 3, 5));
             await _resolver.InitializeAsync(_settings.BlockAds ? _ads : null);
             string ua = core.Settings.UserAgent;
             _downloads = new DownloadManager(_settings, _resolver, _tools, CookiesFor, ua);
@@ -551,7 +551,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         {
             var best = list.Where(x => x.LooksReal).OrderByDescending(x => x.Seconds).ThenByDescending(x => x.Size).FirstOrDefault() ?? MediaSniffer.Pick(real.Count > 0 ? real : list, Quality);
             if (best != null && best.LooksReal) Recipes.Learn(_browser.Source?.ToString() ?? "", best); // on retient d'où vient la vraie vidéo
-            _capture.Text = $"Télécharger cette vidéo • {best?.Label}";
+            _capture.Text = $"Télécharger cette vidéo • {best?.LabelFor(Q.Values[Math.Max(0, _quality.SelectedIndex)])}";
             _capture.Location = new Point(_capture.Parent!.Width - _capture.Width - 18, 14);
             _capture.BringToFront();
         }
@@ -781,7 +781,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         if (secs >= 0.5) { long b = _downloads.TotalBytes; _speed = _speed * 0.5 + (b - _lastBytes) / secs * 0.5; _lastBytes = b; _lastSample = DateTime.Now; }
         var cpu = _cpu.Sample();
         _footerLeft.Text = $"↓ {Theme.FormatBytes(_speed)}/s{(_settings.SpeedLimitKBps > 0 ? $" (limite {_settings.SpeedLimitKBps} Ko/s)" : "")}   •   Reçu : {Theme.FormatBytes(_downloads.TotalBytes)}   •   {act}/{_settings.MaxParallel} actifs   •   Pubs bloquées : {_ads.Blocked:N0}";
-        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V2.5 (04/12) By Iarrhi";
+        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V2.7 (08/12) By Iarrhi";
         Text = act > 0 ? $"Episode Search Video — {act} en cours" : "Episode Search Video";
         Detail();
     }

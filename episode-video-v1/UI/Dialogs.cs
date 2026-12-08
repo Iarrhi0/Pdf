@@ -215,6 +215,7 @@ public sealed class SettingsForm : ThemedForm
     private readonly Tools _tools;
     private readonly AdBlocker _ads;
     private readonly TextBox _folder = Ui.TextBox(), _template = Ui.TextBox(), _home = Ui.TextBox();
+    private readonly CheckBox _reduce;
     private readonly CheckBox _perSeries, _skip, _paused, _remux, _block, _redir, _clip, _series, _notify, _sound, _tray;
     private readonly NumericUpDown _parallel, _conn, _limit, _retry;
     private readonly ComboBox _quality;
@@ -270,6 +271,8 @@ public sealed class SettingsForm : ThemedForm
         Sec(body, "Bloqueur de pubs");
         Row(body, "", _block);
         Row(body, "", _redir);
+        _reduce = Ui.Check("Taille légère : si le site n'a pas la qualité choisie (ex. 360p), la vidéo est réduite (≈ 60 à 100 Mo pour 20 min en 360p)", s.ReduceSize);
+        Row(body, "", _reduce);
         var upd = new ModernButton("Mettre à jour la liste (≈ 100 000 domaines)", Glyph.Download, Theme.Surface3, 30);
         upd.Click += async (_, _) =>
         {
@@ -340,7 +343,7 @@ public sealed class SettingsForm : ThemedForm
     {
         _s.DownloadFolder = _folder.Text.Trim(); _s.FolderPerSeries = _perSeries.Checked; _s.FileNameTemplate = _template.Text.Trim(); _s.SkipExisting = _skip.Checked;
         _s.DefaultQuality = Q.Of(_quality); _s.Connections = (int)_conn.Value; _s.MaxParallel = (int)_parallel.Value; _s.SpeedLimitKBps = (int)_limit.Value; _s.AutoRetry = (int)_retry.Value;
-        _s.StartPaused = _paused.Checked; _s.RemuxToMp4 = _remux.Checked; _s.BlockAds = _block.Checked; _s.BlockRedirects = _redir.Checked; _s.WatchClipboard = _clip.Checked; _s.DetectSeries = _series.Checked;
+        _s.StartPaused = _paused.Checked; _s.RemuxToMp4 = _remux.Checked; _s.BlockAds = _block.Checked; _s.BlockRedirects = _redir.Checked; _s.ReduceSize = _reduce.Checked; _s.WatchClipboard = _clip.Checked; _s.DetectSeries = _series.Checked;
         _s.NotifyEach = _notify.Checked; _s.SoundWhenQueueDone = _sound.Checked; _s.MinimizeToTray = _tray.Checked; _s.HomeUrl = _home.Text.Trim();
         _s.Normalize();
         _s.EndAction = (EndOfQueueAction)Math.Max(0, _end.SelectedIndex);

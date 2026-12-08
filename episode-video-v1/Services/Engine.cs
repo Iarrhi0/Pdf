@@ -681,6 +681,50 @@ public sealed class Tools
         catch { return -1; }
     }
 
+    /// <summary>Hauteur de l'image (ex. 1080) d'un fichier vidéo, -1 si inconnue.</summary>
+    public async Task<int> HeightAsync(string file, CancellationToken token)
+    {
+        if (Ffmpeg == null) return -1;
+        try
+        {
+            var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+            psi.ArgumentList.Add("-hide_banner"); psi.ArgumentList.Add("-i"); psi.ArgumentList.Add(file);
+            using var p = Process.Start(psi)!;
+            string err = await p.StandardError.ReadToEndAsync(token);
+            await p.WaitForExitAsync(token);
+            var m = Regex.Match(err, @"Video:.*?,\s*(\d{2,5})x(\d{2,5})");
+            return m.Success ? int.Parse(m.Groups[2].Value) : -1;
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { return -1; }
+    }
+
+    /// <summary>Réduit la vidéo à la hauteur voulue (H.264 CRF 28 + AAC 96 kb/s) : 20 min en 360p ≈ 60 à 100 Mo.</summary>
+    public async Task<bool> ReduceAsync(string input, string output, int height, double seconds, Action<int> progress, CancellationToken token)
+    {
+        if (Ffmpeg == null) return false;
+        var psi = new ProcessStartInfo(Ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+        foreach (var a in new[] { "-y", "-hide_banner", "-i", input, "-vf", $"scale=-2:{height}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+                                  "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", output })
+            psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi)!;
+        try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
+        try
+        {
+            string? line;
+            var rx = new Regex(@"time=(\d+):(\d+):(\d+(?:\.\d+)?)");
+            while ((line = await p.StandardError.ReadLineAsync(token)) != null)
+            {
+                var m = rx.Match(line);
+                if (m.Success && seconds > 0)
+                    progress((int)Math.Min(99, (int.Parse(m.Groups[1].Value) * 3600 + int.Parse(m.Groups[2].Value) * 60 + double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture)) * 100 / seconds));
+            }
+            await p.WaitForExitAsync(token);
+        }
+        catch (OperationCanceledException) { try { p.Kill(true); } catch { } try { File.Delete(output); } catch { } throw; }
+        return p.ExitCode == 0 && File.Exists(output) && new FileInfo(output).Length > 100_000;
+    }
+
     public async Task RunFfmpegAsync(string video, string? audio, string output, CancellationToken token)
     {
         var args = new List<string> { "-y", "-hide_banner", "-loglevel", "error", "-i", video };

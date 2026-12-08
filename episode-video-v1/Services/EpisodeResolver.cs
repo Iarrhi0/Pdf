@@ -141,7 +141,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
 
     public EpisodeResolver(Control ui, CoreWebView2Environment env, int count = 2)
     {
-        _ui = ui; _env = env; _count = Math.Clamp(count, 1, 3);
+        _ui = ui; _env = env; _count = Math.Clamp(count, 1, 5);
         _free = new SemaphoreSlim(_count, _count);
     }
 
@@ -165,6 +165,14 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             var core = slot.View.CoreWebView2;
             core.IsMuted = true;
             await core.AddScriptToExecuteOnDocumentCreatedAsync(VisibleJs);
+            // fenêtre cachée : ni images ni polices → pages chargées bien plus vite (la vidéo n'en a pas besoin)
+            core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.Image);
+            core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.Font);
+            core.WebResourceRequested += (_, e) =>
+            {
+                if (e.ResourceContext is CoreWebView2WebResourceContext.Image or CoreWebView2WebResourceContext.Font)
+                    try { e.Response = core.Environment.CreateWebResourceResponse(null, 204, "No Content", ""); } catch { }
+            };
             core.Settings.AreDevToolsEnabled = true; // nécessaire aux vrais clics (protocole DevTools)
             core.Settings.AreDefaultScriptDialogsEnabled = false;
             var sl = slot;
@@ -232,7 +240,9 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
     /// <summary>Ouvre la page et renvoie les flux vidéo trouvés (vide si rien en ~35 s).</summary>
     public async Task<List<MediaInfo>> ResolveAsync(string url, CancellationToken token, string clickRef = "", int startServer = 0, Action<int, string>? onServer = null, Action<string>? onStatus = null)
     {
+        if (_free.CurrentCount == 0) onStatus?.Invoke($"En attente : {_count} épisodes sont déjà en recherche…");
         await _free.WaitAsync(token);
+        onStatus?.Invoke("Ouverture de la page de l'épisode…");
         Slot? slot = null;
         try
         {

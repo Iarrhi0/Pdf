@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace EpisodeSearchVideo.Models;
 
@@ -24,6 +26,28 @@ public sealed class MediaInfo
                            + (Seconds > 0 ? $" • {(int)(Seconds / 60)}:{(int)(Seconds % 60):00}" : "")
                            + (Size > 0 ? $" • {(SizeEstimated ? "≈" : "")}{(Size >= 1_073_741_824 ? $"{Size / 1073741824.0:0.0} Go" : $"{Size / 1048576.0:0} Mo")}" : "")
                            + (Checked ? (Seconds > 0 && Seconds < 60 ? " • pub ?" : " ✓") : " • vérification…");
+
+    /// <summary>Qualités proposées par le flux HLS (hauteur, débit).</summary>
+    public List<(int H, long Bw)> Variants { get; } = new();
+
+    /// <summary>Étiquette pour la qualité choisie : taille réelle de la version qui sera téléchargée.</summary>
+    public string LabelFor(int quality)
+    {
+        if (quality <= 0 || Variants.Count == 0 || Seconds <= 0) return Label;
+        var pick = Variants.Where(v => v.H > 0 && v.H <= quality).OrderByDescending(v => v.H).ThenByDescending(v => v.Bw).Select(v => ((int H, long Bw)?)v).FirstOrDefault()
+                   ?? Variants.OrderBy(v => v.H == 0 ? int.MaxValue : v.H).ThenBy(v => v.Bw).First();
+        long size = (long)(pick.Bw / 8.0 * Seconds);
+        string s = $"HLS {(pick.H > 0 ? pick.H + "p" : "")} • {(int)(Seconds / 60)}:{(int)(Seconds % 60):00} • ≈{size / 1048576.0:0} Mo";
+        if (pick.H > quality + 40) s += $" → réduit en {quality}p (≈{EstimateReduced(quality, Seconds) / 1048576.0:0} Mo)";
+        return s + (Checked ? (Seconds < 60 ? " • pub ?" : " ✓") : "");
+    }
+
+    /// <summary>Taille d'une vidéo réencodée (H.264 CRF 28 + AAC 96 kb/s) à cette hauteur.</summary>
+    public static long EstimateReduced(int height, double seconds)
+    {
+        double kbps = height <= 360 ? 450 : height <= 480 ? 650 : height <= 720 ? 1100 : 2000;
+        return (long)((kbps + 96) * 1000 / 8 * seconds);
+    }
 }
 
 /// <summary>Épisode trouvé sur la page d'une série.</summary>
