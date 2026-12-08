@@ -1,44 +1,52 @@
 ﻿
-===== START 2026-12-08 08:01:54 =====
-[08:01:54.290] BOOT: BaseDir=C:\Users\runneradmin\AppData\Local\Programs\Episode Search Video\
-[08:01:54.296] BOOT: OS=Microsoft Windows NT 10.0.26100.0; 64bit=True/True; .NET=8.0.34
-[08:01:59.440] INIT: Prêt
-[08:02:02.707] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
-[08:02:02.769] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
-[08:02:02.771] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
-[08:02:05.402] SEARCH: 2 résultat(s) : Les Testons - Saison 1 -> http://127.0.0.1:8765/index.html | Les Testons - Saison 2 -> http://127.0.0.1:8765/testons-saison-2.html
-[08:02:05.789] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
-[08:02:05.856] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
-[08:02:05.871] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
-[08:02:08.331] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : lecteur 1/2 « Lecteur 1 »
-[08:02:08.381] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : lecteur 1/2 « Lecteur 1 »
-[08:02:08.428] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 1/2 « Lecteur 1 »
-[08:02:10.326] SEARCH-YT: 11 résultat(s) : Les Simpson épisode #1 -> https://www.youtube.com/watch?v=eaP6QK3qJ9I&pp=ygULbGVzIHNpbXBzb24%3D | Les Simpson épisode #1 -> https://www.youtube.com/@gp_palemer8806 | LES SIMPSON CONTRE LE FUTUR : Le Film Bande Annonce VF (2027) -> https://www.youtube.com/watch?v=x-ixuvWdMZA&pp=ygULbGVzIHNpbXBzb24%3D | LES SIMPSON CONTRE LE FUTUR : Le Film Bande Annonce VF (2027) -> https://www.youtube.com/@FilmsActu | Les simpson. Saison 24 compilation -> https://www.youtube.com/watch?v=rercGz3R9sU&pp=ygULbGVzIHNpbXBzb27SBwkJsggBhyohjO8%3D
-[08:02:22.442] SEARCH-Google Vidéos: 0 résultat(s) : 
-[08:02:23.466] REDIR: avant=http://127.0.0.1:8765/index.html après=http://127.0.0.1:8765/index.html fenêtre pubs=ouverte
-[08:02:27.348] SEARCH-DuckDuckGo: 5 résultat(s) : Regarder Les Simpson | Épisodes complets | Disney+ -> https://www.disneyplus.com/fr-fr/browse/entity-cac75c8f-a9e2-4d95-ac73-1cf1cc7b9568 | Les Simpson : Streaming - Cinéfil -> https://www.cinefil.com/serie/les-simpson/streaming | Les Simpson en Français Episodes en Entier - Les Simpson ... - YouTube -> https://www.youtube.com/playlist?list=PLfb_16DRh611kK5qdOkfjCwG6e_WZI-OU | Les Simpson en streaming & replay | Molotov TV -> https://www.molotov.tv/fr_fr/p/832/les-simpson
-[08:02:32.263] SEARCH-Bing: 3 résultat(s) : Les Simpson - Saison 18 - Épisode 11 : La vengeance est un plat qui se mange trois fois -> https://tvmag.lefigaro.fr/programme-tv/programme/les-simpson-f183822869 | Les Simpson - Vidéo Dailymotion -> https://www.dailymotion.com/video/x9gc32w | Les Simpson - Vidéo Dailymotion -> https://www.dailymotion.com/video/xc28sh6
-[08:02:34.030] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : rien sur ce lecteur après 24 s → lecteur suivant
-[08:02:34.031] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : rien sur ce lecteur après 24 s → lecteur suivant
-[08:02:34.064] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 2/2 « Lecteur 2 »
-[08:02:34.087] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : rien sur ce lecteur après 24 s → lecteur suivant
-[08:02:34.088] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : lecteur 2/2 « Lecteur 2 »
-[08:02:34.118] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : lecteur 2/2 « Lecteur 2 »
-[08:02:41.602] RESOLVE: 2e fenêtre du même site → ouverte à la place de la page : http://127.0.0.1:8765/popvid.html?ep=3
-[08:02:41.631] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-[08:02:41.632] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-[08:02:41.646] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-[08:02:44.380] SEARCH-Brave Search: 0 résultat(s) : 
-[08:02:53.687] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
-[08:02:53.688] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
-[08:02:53.797] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/master.m3u8
-[08:02:53.797] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/master.m3u8
-[08:02:53.799] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/index.m3u8
-[08:02:53.799] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/index.m3u8
-[08:02:53.904] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
-[08:02:54.342] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/master.m3u8
-[08:02:54.343] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/index.m3u8
-[08:02:54.835] DL: Les Testons - Saison 1 Épisode 3 VF : fichier 3.2 Mo, 100 s, Hls http://127.0.0.1:8765/ep3/master.m3u8
-[08:02:55.348] DL: Les Testons - Saison 1 Épisode 2 VF : fichier 3.0 Mo, 95 s, Hls http://127.0.0.1:8765/ep2/master.m3u8
-[08:02:56.422] DL: Les Testons - Saison 1 Épisode 1 VF : fichier 2.8 Mo, 90 s, Hls http://127.0.0.1:8765/ep1/master.m3u8
-[08:02:56.513] SEARCH-Yandex Vidéo: 0 résultat(s) : 
+===== START 2026-12-08 08:13:27 =====
+[08:13:27.138] BOOT: BaseDir=C:\Users\runneradmin\AppData\Local\Programs\Episode Search Video\
+[08:13:27.144] BOOT: OS=Microsoft Windows NT 10.0.26100.0; 64bit=True/True; .NET=8.0.34
+[08:13:32.001] INIT: Prêt
+[08:13:35.219] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
+[08:13:35.274] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
+[08:13:35.275] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
+[08:13:37.935] SEARCH: 2 résultat(s) : Les Testons - Saison 1 -> http://127.0.0.1:8765/index.html | Les Testons - Saison 2 -> http://127.0.0.1:8765/testons-saison-2.html
+[08:13:38.315] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+[08:13:38.379] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+[08:13:38.379] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+[08:13:40.848] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 1/2 « Lecteur 1 »
+[08:13:40.911] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : lecteur 1/2 « Lecteur 1 »
+[08:13:40.933] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : lecteur 1/2 « Lecteur 1 »
+[08:13:42.845] SEARCH-YT: 16 résultat(s) : LES SIMPSON CONTRE LE FUTUR : Le Film Bande Annonce VF (2027) -> https://www.youtube.com/watch?v=x-ixuvWdMZA&pp=ygULbGVzIHNpbXBzb24%3D | LES SIMPSON CONTRE LE FUTUR : Le Film Bande Annonce VF (2027) -> https://www.youtube.com/@FilmsActu | Les Simpson épisode #1 -> https://www.youtube.com/watch?v=eaP6QK3qJ9I&pp=ygULbGVzIHNpbXBzb24%3D | Les Simpson épisode #1 -> https://www.youtube.com/@gp_palemer8806 | Les simpson. Saison 24 compilation -> https://www.youtube.com/watch?v=rercGz3R9sU&pp=ygULbGVzIHNpbXBzb24%3D
+[08:13:54.979] SEARCH-Google Vidéos: 0 résultat(s) : 
+[08:13:56.024] REDIR: avant=http://127.0.0.1:8765/index.html après=http://127.0.0.1:8765/index.html fenêtre pubs=ouverte
+[08:13:59.889] SEARCH-DuckDuckGo: 5 résultat(s) : Regarder Les Simpson | Épisodes complets | Disney+ -> https://www.disneyplus.com/fr-fr/browse/entity-cac75c8f-a9e2-4d95-ac73-1cf1cc7b9568 | Les Simpson : Streaming - Cinéfil -> https://www.cinefil.com/serie/les-simpson/streaming | Les Simpson en streaming & replay | Molotov TV -> https://www.molotov.tv/fr_fr/p/832/les-simpson | Les Simpson en Français Episodes en Entier - Les Simpson ... - YouTube -> https://www.youtube.com/playlist?list=PLfb_16DRh611kK5qdOkfjCwG6e_WZI-OU
+[08:14:04.803] SEARCH-Bing: 2 résultat(s) : Les Simpson -> https://www.dailymotion.com/video/xc28sh6 | Les Simpson - Vidéo Dailymotion -> https://www.dailymotion.com/video/x9gc32w
+[08:14:06.440] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : rien sur ce lecteur après 24 s → lecteur suivant
+[08:14:06.448] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 2/2 « Lecteur 2 »
+[08:14:06.539] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : rien sur ce lecteur après 24 s → lecteur suivant
+[08:14:06.540] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : rien sur ce lecteur après 24 s → lecteur suivant
+[08:14:06.559] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : lecteur 2/2 « Lecteur 2 »
+[08:14:06.561] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : lecteur 2/2 « Lecteur 2 »
+[08:14:13.974] RESOLVE: 2e fenêtre du même site → ouverte à la place de la page : http://127.0.0.1:8765/popvid.html?ep=3
+[08:14:13.993] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+[08:14:14.103] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+[08:14:14.103] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+[08:14:16.923] SEARCH-Brave Search: 0 résultat(s) : 
+[08:14:26.043] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
+[08:14:26.119] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/master.m3u8
+[08:14:26.121] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/index.m3u8
+[08:14:26.163] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
+[08:14:26.282] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
+[08:14:26.639] DL: Épisode 2 VF : flux HLS 0 s http://127.0.0.1:8765/ep2/master.m3u8
+[08:14:26.640] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/master.m3u8
+[08:14:26.640] DL: Épisode 2 VF : flux HLS 0 s http://127.0.0.1:8765/ep2/index.m3u8
+[08:14:26.642] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/index.m3u8
+[08:14:27.607] DL: Les Testons - Saison 1 Épisode 1 VF : fichier 2.8 Mo, 90 s, Hls http://127.0.0.1:8765/ep1/master.m3u8
+[08:14:28.204] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
+[08:14:28.901] DL: Les Testons - Saison 1 Épisode 3 VF : fichier 3.2 Mo, 100 s, Hls http://127.0.0.1:8765/ep3/master.m3u8
+[08:14:29.062] SEARCH-Yandex Vidéo: 0 résultat(s) : 
+[08:14:31.236] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+[08:14:33.744] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : lecteur 2/2 « Lecteur 2 »
+[08:14:41.287] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+[08:14:53.333] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 4 flux vus
+[08:14:53.351] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/master.m3u8
+[08:14:53.353] DL: Épisode 2 VF : flux HLS 2 s http://127.0.0.1:8765/ad/index.m3u8
+[08:14:53.355] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/index.m3u8
+[08:14:54.631] DL: Les Testons - Saison 1 Épisode 2 VF : fichier 3.0 Mo, 95 s, Hls http://127.0.0.1:8765/ep2/master.m3u8
