@@ -55,9 +55,9 @@ var all=[].slice.call(document.querySelectorAll('button,a,div,span,.jw-skip,[cla
     }
 
     // Onglets « serveur / lecteur » au-dessus de la vidéo (ex. Vidzy, Uqload, Netu) : renvoie la position du n-ième
-    private const string ServerTabsJs = @"(function(n){var lx=/^(lecteur|serveur|server|player|source|link|lien)\s*#?\d{1,2}$|^(vidzy|uqload|netu|voe|dood|doodstream|streamtape|filemoon|vidmoly|sibnet|mixdrop|upstream|lulustream|streamwish|vidoza|videoza|vidguard|myvi|sendvid|ok\.ru|vk|smoothpre|vidhide|mp4upload)$/i;
+    internal const string ServerTabsJs = @"(function(n){var lx=/^(lecteur|serveur|server|player|source|link|lien)\s*#?\d{1,2}$|^(vidzy|uqload|netu|voe|dood|doodstream|streamtape|filemoon|vidmoly|sibnet|mixdrop|upstream|lulustream|streamwish|vidoza|videoza|vidguard|myvi|sendvid|ok\.ru|vk|smoothpre|vidhide|mp4upload)$/i;
 var ss=[].filter.call(document.querySelectorAll('select'),function(se){return se.options.length>=2&&[].filter.call(se.options,function(o){return lx.test(o.text.trim())||/^https?:\/\/.*(embed|shell|player|\/e\/|\/v\/)/i.test(o.value);}).length>=2;});
-if(ss.length){var se=ss[0];if(n<0)return JSON.stringify({count:se.options.length});var o=se.options[n];if(!o)return '';var before=[].map.call(document.querySelectorAll('iframe'),function(f){return f.src;}).join('|');se.selectedIndex=n;se.dispatchEvent(new Event('input',{bubbles:true}));se.dispatchEvent(new Event('change',{bubbles:true}));
+if(ss.length){var se=ss[0];if(n<0)return JSON.stringify({count:se.options.length,cur:se.selectedIndex});var o=se.options[n];if(!o)return '';var before=[].map.call(document.querySelectorAll('iframe'),function(f){return f.src;}).join('|');se.selectedIndex=n;se.dispatchEvent(new Event('input',{bubbles:true}));se.dispatchEvent(new Event('change',{bubbles:true}));
 if(/^https?:/.test(o.value)){var best=null,a=0;document.querySelectorAll('iframe').forEach(function(f){var r=f.getBoundingClientRect();if(r.width*r.height>a){a=r.width*r.height;best=f;}});if(best&&best.src!==o.value)best.src=o.value;}
 return JSON.stringify({name:o.text.trim(),sel:true});}
 var DU=function(e){return e.getAttribute('data-url')||e.getAttribute('data-embed')||e.getAttribute('data-link')||e.getAttribute('data-video')||e.getAttribute('data-iframe')||'';};
@@ -108,6 +108,8 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
     private readonly Queue<Slot> _available = new();
     private readonly Queue<Slot> _searchAvail = new();
     private readonly SemaphoreSlim _searchFree = new(2, 2);
+    /// <summary>Lecteur qui vient de marcher sur un site : les autres épisodes en cours y passent tout de suite.</summary>
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> LiveGood = new();
     private static readonly System.Net.Http.HttpClient Probe = new() { Timeout = TimeSpan.FromSeconds(15) };
 
     /// <summary>Durée d'un flux HLS (en secondes) — une pub dure quelques secondes, un épisode plusieurs minutes.</summary>
@@ -292,6 +294,8 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             int round = 0, server = 0, serverRounds = 0, serverCount = -1, tried = 1;
             string serverName = "", lastSig = "";
             DateTime? lastSkip = null;
+            DateTime serverStart = DateTime.Now;
+            string siteKey = Uri.TryCreate(url, UriKind.Absolute, out var su) ? SiteRoot(su.Host) : url;
             int closes = 0;
             double minSec = Math.Max(45, Recipes.MinSeconds(url, 45));
             var durations = new Dictionary<string, double>();
@@ -319,12 +323,15 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
             {
                 await Task.Delay(2500, token);
                 serverCount = await CountServers();
+                if (LiveGood.TryGetValue(siteKey, out int lg)) startServer = lg;
                 if (serverCount > 1) { server = Math.Max(0, startServer) % serverCount; s.Sniffer.Reset(url); await ClickServer(server); }
+                serverStart = DateTime.Now;
             }
-            while ((DateTime.Now - start).TotalSeconds < 120)
+            double limit = Math.Max(120, Math.Max(1, serverCount) * 35);
+            while ((DateTime.Now - start).TotalSeconds < limit)
             {
                 round++;
-                if (round % 2 == 1) try { onStatus?.Invoke($"Recherche de la vidéo • lecteur {server + 1}/{Math.Max(serverCount, 1)}{(serverName.Length > 0 ? " « " + serverName + " »" : "")} • {(int)(DateTime.Now - start).TotalSeconds} s / 120 s"); } catch { }
+                try { onStatus?.Invoke($"Recherche de la vidéo • lecteur {server + 1}/{Math.Max(serverCount, 1)}{(serverName.Length > 0 ? " « " + serverName + " »" : "")} • {(int)(DateTime.Now - serverStart).TotalSeconds} s"); } catch { }
                 serverRounds++;
                 await Task.Delay(2000, token);
                 // pub avant la vidéo (« Skip in 8… ») : vrai clic sur « Skip » dès qu'il apparaît, et la vraie vidéo démarre
@@ -384,7 +391,22 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 }
                 // relance le lecteur dans la page et dans chaque iframe ; vrai clic sur le lecteur tant que rien de valable
                 bool clickPlayer = !good && (serverRounds == 1 || serverRounds % 3 == 0);
-                // rien de valable après ~24 s (pub vidéo comprise) : on essaie le serveur suivant (Vidzy en panne → Uqload…)
+                if (good && serverCount > 1) LiveGood[siteKey] = server;
+                // un autre épisode vient de trouver la vidéo sur un autre lecteur : on y va directement
+                double onSrv = (DateTime.Now - serverStart).TotalSeconds;
+                if (!good && serverCount > 1 && onSrv > 6 && LiveGood.TryGetValue(siteKey, out int other) && other != server && other < serverCount)
+                {
+                    server = other; tried++;
+                    StartupLogger.Log("RESOLVE", $"{url} {clickRef} : le lecteur {other + 1} a marché pour un autre épisode → on y passe");
+                    await ClickServer(server);
+                    serverStart = DateTime.Now; lastSkip = null; firstFound = null; serverRounds = 0;
+                    continue;
+                }
+                // lecteur mort (aucune vidéo ni pub au bout de 8 s) ou rien de valable après 25 s (40 s si une pub a été passée) : lecteur suivant
+                bool activity = s.Sniffer.Snapshot().Any(m => m.FoundAt > serverStart) || lastSkip > serverStart;
+                bool skippedHere = lastSkip > serverStart;
+                if (!good && serverCount > 1 && (onSrv >= (skippedHere ? 40 : 25) || onSrv >= 8 && !activity)) serverRounds = 12;
+                // rien de valable : on essaie le serveur suivant (Vidzy en panne → Uqload…)
                 if (!good && serverRounds >= 12)
                 {
                     if (serverCount < 0) serverCount = await CountServers();
@@ -395,7 +417,9 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                         continue;
                     }
                     server = (server + 1) % serverCount; tried++;
+                    StartupLogger.Log("RESOLVE", $"{url} {clickRef} : rien sur ce lecteur après {onSrv:0} s → lecteur suivant");
                     await ClickServer(server);
+                    serverStart = DateTime.Now; lastSkip = null; firstFound = null;
                     serverRounds = 0;
                     continue;
                 }
@@ -728,10 +752,10 @@ var h1=document.querySelector('h1');return JSON.stringify({title:((h1&&h1.textCo
         catch { return ("", new()); }
     }
 
-    private static bool SameUrl(string a, string b) => string.Equals(a.TrimEnd('/').Split('#')[0], b.TrimEnd('/').Split('#')[0], StringComparison.OrdinalIgnoreCase);
+    internal static bool SameUrl(string a, string b) => string.Equals(a.TrimEnd('/').Split('#')[0], b.TrimEnd('/').Split('#')[0], StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Dernier segment de l'adresse sans numéro ni extension : « imaria-2 » → « imaria ».</summary>
-    private static string SiteRoot(string host)
+    internal static string SiteRoot(string host)
     {
         var p = host.ToLowerInvariant().Replace("www.", "").Split('.');
         return p.Length >= 2 ? p[^2] + "." + p[^1] : host.ToLowerInvariant();

@@ -538,6 +538,27 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
 
     private int Quality => Q.Of(_quality);
 
+    private string _learnedServerFor = "";
+
+    /// <summary>La vidéo joue dans le navigateur : on retient le lecteur choisi (ex. « Lecteur 2 ») pour tous les épisodes.</summary>
+    private async Task LearnServerAsync()
+    {
+        try
+        {
+            string page = _browser.Source?.ToString() ?? "";
+            if (page.Length == 0 || page == _learnedServerFor || _browser.CoreWebView2 == null) return;
+            _learnedServerFor = page;
+            string r = await _browser.CoreWebView2.ExecuteScriptAsync(EpisodeResolver.ServerTabsJs + "(-1)");
+            using var d = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Deserialize<string>(r) ?? "{}");
+            if (d.RootElement.TryGetProperty("count", out var c) && c.GetInt32() > 1 && d.RootElement.TryGetProperty("cur", out var cur) && cur.GetInt32() >= 0)
+            {
+                DownloadManager.RememberServer(page, cur.GetInt32());
+                if (Uri.TryCreate(page, UriKind.Absolute, out var u)) EpisodeResolver.LiveGood[EpisodeResolver.SiteRoot(u.Host)] = cur.GetInt32();
+            }
+        }
+        catch { }
+    }
+
     private void UpdateCapture()
     {
         var list = _sniffer.Snapshot();
@@ -550,7 +571,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         if (list.Count > 0)
         {
             var best = list.Where(x => x.LooksReal).OrderByDescending(x => x.Seconds).ThenByDescending(x => x.Size).FirstOrDefault() ?? MediaSniffer.Pick(real.Count > 0 ? real : list, Quality);
-            if (best != null && best.LooksReal) Recipes.Learn(_browser.Source?.ToString() ?? "", best); // on retient d'où vient la vraie vidéo
+            if (best != null && best.LooksReal) { Recipes.Learn(_browser.Source?.ToString() ?? "", best); _ = LearnServerAsync(); } // on retient d'où vient la vraie vidéo et sur quel lecteur
             _capture.Text = $"Télécharger cette vidéo • {best?.LabelFor(Q.Values[Math.Max(0, _quality.SelectedIndex)])}";
             _capture.Location = new Point(_capture.Parent!.Width - _capture.Width - 18, 14);
             _capture.BringToFront();
@@ -650,6 +671,15 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
             _detected = r; _detectedUrl = page;
         }
         double? cur = UrlTools.Episode(page);
+        if (cur == null)
+        {
+            // « …/episodes/1 » : numéro de l'épisode ouvert
+            var em = System.Text.RegularExpressions.Regex.Match(_browser.Source?.ToString() ?? page, @"/(?:episodes?|ep)/0*(\d{1,4})/?(?:[?#].*)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (em.Success) cur = double.Parse(em.Groups[1].Value);
+        }
+        // l'épisode ouvert dans le navigateur garde la vidéo déjà trouvée : il part tout de suite
+        var curMedia = _sniffer.Snapshot().Where(x => x.LooksReal).OrderByDescending(x => x.Seconds).ThenByDescending(x => x.Size).FirstOrDefault();
+        string openPage = _browser.Source?.ToString() ?? "";
         List<EpisodeItem> pick; int q = Quality; bool paused = _settings.StartPaused; string series = r.Series;
         string firstGroup = r.Items[0].Group;
         if (all) pick = r.Items.Where(e => e.Group == firstGroup).ToList(); // 1re liste (ex. VF)
@@ -659,7 +689,10 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
             if (f.ShowDialog(this) != DialogResult.OK || f.Selected.Count == 0) return;
             pick = f.Selected; q = f.Quality; paused = f.AddPaused; series = f.SeriesName;
         }
-        int added = _downloads.Add(pick.Select(e => (e.Url, series, $"Épisode {e.Number:g}{(e.Group.Length > 0 && r.Items.Select(x => x.Group).Distinct().Count() > 1 ? " " + e.Group : "")}", (double?)e.Number, (MediaInfo?)null, new List<string>(), e.ClickRef)), q, paused);
+        bool firstOfGroup(EpisodeItem e) => e.Group == r.Items.First(x => x.Number == e.Number).Group;
+        int added = _downloads.Add(pick.Select(e => (e.Url, series, $"Épisode {e.Number:g}{(e.Group.Length > 0 && r.Items.Select(x => x.Group).Distinct().Count() > 1 ? " " + e.Group : "")}", (double?)e.Number,
+            curMedia != null && (e.ClickRef.Length == 0 && EpisodeResolver.SameUrl(e.Url, openPage) || cur.HasValue && e.Number == cur.Value && firstOfGroup(e)) ? curMedia : (MediaInfo?)null,
+            new List<string>(), e.ClickRef)), q, paused);
         HideInfo();
         _header.SetStatus($"{added} épisode(s) ajouté(s) • {AppSettings.QualityText(q)}", Theme.Green);
     });

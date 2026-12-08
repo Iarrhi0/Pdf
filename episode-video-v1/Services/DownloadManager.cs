@@ -35,6 +35,15 @@ public sealed class DownloadManager : IDisposable
         try { if (File.Exists(GoodServerFile)) return new(JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(GoodServerFile)) ?? new()); } catch { }
         return new();
     }
+    /// <summary>Lecteur que l'utilisateur a choisi et qui marche (vu dans le navigateur) : les épisodes commencent par lui.</summary>
+    public static void RememberServer(string pageUrl, int idx)
+    {
+        string h = HostOf(pageUrl);
+        if (h.Length == 0 || idx < 0 || GoodServer.TryGetValue(h, out int old) && old == idx) return;
+        GoodServer[h] = idx; SaveGoodServers();
+        StartupLogger.Log("RESOLVE", $"{h} : lecteur {idx + 1} retenu (celui qui marche dans le navigateur)");
+    }
+
     private static void SaveGoodServers() { try { File.WriteAllText(GoodServerFile, JsonSerializer.Serialize(GoodServer)); } catch { } }
     private static string HostOf(string url) { try { return new Uri(url).Host.Replace("www.", ""); } catch { return ""; } }
     /// <summary>Échec sur cette source : le prochain essai part de la source suivante.</summary>
