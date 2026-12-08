@@ -1,52 +1,45 @@
 ﻿
-===== START 2026-12-08 09:37:00 =====
-[09:37:00.119] BOOT: BaseDir=C:\Users\runneradmin\AppData\Local\Programs\Episode Search Video\
-[09:37:00.124] BOOT: OS=Microsoft Windows NT 10.0.26100.0; 64bit=True/True; .NET=8.0.34
-[09:37:04.869] INIT: Prêt
-[09:37:08.117] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
-[09:37:08.119] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
-[09:37:08.184] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
-[09:37:10.840] SEARCH: 2 résultat(s) : Les Testons - Saison 1 -> http://127.0.0.1:8765/index.html | Les Testons - Saison 2 -> http://127.0.0.1:8765/testons-saison-2.html
-[09:37:11.236] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
-[09:37:11.239] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
-[09:37:11.239] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
-[09:37:13.776] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 1/2 « Lecteur 1 »
-[09:37:13.778] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : lecteur 1/2 « Lecteur 1 »
-[09:37:13.796] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : lecteur 1/2 « Lecteur 1 »
-[09:37:15.755] SEARCH-YT: 16 résultat(s) : Les Simpson épisode #1 -> https://www.youtube.com/watch?v=eaP6QK3qJ9I&pp=ygULbGVzIHNpbXBzb24%3D | Les Simpson épisode #1 -> https://www.youtube.com/@gp_palemer8806 | Les simpson. Saison 24 compilation -> https://www.youtube.com/watch?v=rercGz3R9sU&pp=ygULbGVzIHNpbXBzb27SBwkJsggBhyohjO8%3D | Les simpson. Saison 24 compilation -> https://www.youtube.com/@thesimpsonsimpson5098 | les simpson TV -> https://www.youtube.com/@lessimpsonTVv
-[09:37:27.868] SEARCH-Google Vidéos: 0 résultat(s) : 
-[09:37:28.876] REDIR: avant=http://127.0.0.1:8765/index.html après=http://127.0.0.1:8765/index.html fenêtre pubs=ouverte
-[09:37:32.783] SEARCH-DuckDuckGo: 4 résultat(s) : Regarder Les Simpson | Épisodes complets | Disney+ -> https://www.disneyplus.com/fr-fr/browse/entity-cac75c8f-a9e2-4d95-ac73-1cf1cc7b9568 | Les Simpson : Streaming - Cinéfil -> https://www.cinefil.com/serie/les-simpson/streaming | Les Simpson en streaming & replay | Molotov TV -> https://www.molotov.tv/fr_fr/p/832/les-simpson | Les Simpson en Français Episodes en Entier - Les Simpson ... - YouTube -> https://www.youtube.com/playlist?list=PLfb_16DRh611kK5qdOkfjCwG6e_WZI-OU
-[09:37:37.696] SEARCH-Bing: 2 résultat(s) : Les Simpson -> https://www.dailymotion.com/video/xc28sh6 | Les Simpson - Vidéo Dailymotion -> https://www.dailymotion.com/video/x9gc32w
-[09:37:39.373] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : rien sur ce lecteur après 24 s → lecteur suivant
-[09:37:39.374] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : rien sur ce lecteur après 24 s → lecteur suivant
-[09:37:39.375] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : rien sur ce lecteur après 24 s → lecteur suivant
-[09:37:39.381] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : lecteur 2/2 « Lecteur 2 »
-[09:37:39.382] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 2/2 « Lecteur 2 »
-[09:37:39.397] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : lecteur 2/2 « Lecteur 2 »
-[09:37:46.911] RESOLVE: 2e fenêtre du même site → ouverte à la place de la page : http://127.0.0.1:8765/popvid.html?ep=3
-[09:37:46.917] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-[09:37:46.935] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-[09:37:46.938] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-[09:37:49.815] SEARCH-Brave Search: 0 résultat(s) : 
-[09:37:58.970] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
-[09:37:58.999] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
-[09:37:59.013] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
-[09:37:59.036] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/master.m3u8
-[09:37:59.038] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/master.m3u8
-[09:37:59.043] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/index.m3u8
-[09:37:59.043] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/index.m3u8
-[09:37:59.044] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/master.m3u8
-[09:37:59.046] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/index.m3u8
-[09:38:00.422] DL: Les Testons - Saison 1 Épisode 2 VF : fichier 3.0 Mo, 95 s, Hls http://127.0.0.1:8765/ep2/master.m3u8
-[09:38:00.422] DL: Les Testons - Saison 1 Épisode 3 VF : fichier 3.2 Mo, 100 s, Hls http://127.0.0.1:8765/ep3/master.m3u8
-[09:38:01.011] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
-[09:38:01.950] SEARCH-Yandex Vidéo: 0 résultat(s) : 
-[09:38:04.052] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
-[09:38:06.565] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : lecteur 2/2 « Lecteur 2 »
-[09:38:14.096] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
-[09:38:26.144] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 4 flux vus
-[09:38:26.161] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/master.m3u8
-[09:38:26.163] DL: Épisode 1 VF : flux HLS 2 s http://127.0.0.1:8765/ad/index.m3u8
-[09:38:26.165] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/index.m3u8
-[09:38:27.104] DL: Les Testons - Saison 1 Épisode 1 VF : fichier 2.8 Mo, 90 s, Hls http://127.0.0.1:8765/ep1/master.m3u8
+===== START 2026-12-08 10:24:03 =====
+[10:24:03.215] BOOT: BaseDir=C:\Users\runneradmin\AppData\Local\Programs\Episode Search Video\
+[10:24:03.220] BOOT: OS=Microsoft Windows NT 10.0.26100.0; 64bit=True/True; .NET=8.0.34
+[10:24:08.232] INIT: Prêt
+[10:24:11.492] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
+[10:24:11.536] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
+[10:24:11.537] RESOLVE: fenêtre ouverte par la page : http://pub-popup.test/
+[10:24:14.174] SEARCH: 2 résultat(s) : Les Testons - Saison 1 -> http://127.0.0.1:8765/index.html | Les Testons - Saison 2 -> http://127.0.0.1:8765/testons-saison-2.html
+[10:24:14.563] RESOLVE: épisode 0:1 : lecteur changé (essai 2)
+[10:24:14.610] RESOLVE: épisode 0:0 : lecteur changé (essai 2)
+[10:24:14.610] RESOLVE: épisode 0:2 : lecteur changé (essai 2)
+[10:24:17.086] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : lecteur 1/2 « Lecteur 1 »
+[10:24:17.137] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 1/2 « Lecteur 1 »
+[10:24:17.139] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : lecteur 1/2 « Lecteur 1 »
+[10:24:19.083] SEARCH-YT: 17 résultat(s) : Les Simpson épisode #1 -> https://www.youtube.com/watch?v=eaP6QK3qJ9I&pp=ygULbGVzIHNpbXBzb24%3D | Les Simpson épisode #1 -> https://www.youtube.com/@gp_palemer8806 | LES SIMPSON CONTRE LE FUTUR : Le Film Bande Annonce VF (2027) -> https://www.youtube.com/watch?v=x-ixuvWdMZA&pp=ygULbGVzIHNpbXBzb24%3D | LES SIMPSON CONTRE LE FUTUR : Le Film Bande Annonce VF (2027) -> https://www.youtube.com/@FilmsActu | Les simpson. Saison 24 compilation -> https://www.youtube.com/watch?v=rercGz3R9sU&pp=ygULbGVzIHNpbXBzb24%3D
+[10:24:31.196] SEARCH-Google Vidéos: 0 résultat(s) : 
+[10:24:32.234] REDIR: avant=http://127.0.0.1:8765/index.html après=http://127.0.0.1:8765/index.html fenêtre pubs=ouverte
+[10:24:36.109] SEARCH-DuckDuckGo: 4 résultat(s) : Les Simpson : où regarder la série en streaming - Cinéfil -> https://www.cinefil.com/serie/les-simpson/streaming | Regarder Les Simpson | Épisodes complets | Disney+ -> https://www.disneyplus.com/fr-fr/browse/entity-cac75c8f-a9e2-4d95-ac73-1cf1cc7b9568 | Les Simpson en streaming & replay | Molotov TV -> https://www.molotov.tv/fr_fr/p/832/les-simpson | Les Simpson en Français Episodes en Entier - Les Simpson ... - YouTube -> https://www.youtube.com/playlist?list=PLfb_16DRh611kK5qdOkfjCwG6e_WZI-OU
+[10:24:41.015] SEARCH-Bing: 7 résultat(s) : Les Simpson - Vidéo Dailymotion -> https://www.dailymotion.com/video/x9gc32w | Les Simpson - Vidéo Dailymotion -> https://www.dailymotion.com/video/xc28sh6 | Les Simpson Complet en Francais - Les Simpsons VF - Les ... - YouTube -> https://www.youtube.com/playlist?list=PLfb_16DRh6124qN2NcmSU2fLn-S1l_qqp | Les Simpson en Français Episodes en Entier - Les Simpson ... - YouTube -> https://www.youtube.com/playlist?list=PLfb_16DRh611kK5qdOkfjCwG6e_WZI-OU
+[10:24:42.688] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : rien sur ce lecteur après 24 s → lecteur suivant
+[10:24:42.695] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : lecteur 2/2 « Lecteur 2 »
+[10:24:42.700] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : rien sur ce lecteur après 24 s → lecteur suivant
+[10:24:42.700] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : rien sur ce lecteur après 24 s → lecteur suivant
+[10:24:42.710] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : lecteur 2/2 « Lecteur 2 »
+[10:24:42.712] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : lecteur 2/2 « Lecteur 2 »
+[10:24:50.250] RESOLVE: 2e fenêtre du même site → ouverte à la place de la page : http://127.0.0.1:8765/popvid.html?ep=3
+[10:24:50.251] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+[10:24:50.251] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+[10:24:50.276] RESOLVE: http://127.0.0.1:8765/index.html : pub passée (Skip)
+[10:24:53.129] RESOLVE: durée illisible (An error occurred while sending the request.) : http://127.0.0.1:8765/ep3/master.m3u8
+[10:24:53.150] SEARCH-Brave Search: 0 résultat(s) : 
+[10:25:02.327] RESOLVE: http://127.0.0.1:8765/index.html 0:0 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
+[10:25:02.327] RESOLVE: http://127.0.0.1:8765/index.html 0:1 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
+[10:25:02.391] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/master.m3u8
+[10:25:02.391] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/master.m3u8
+[10:25:02.392] DL: Épisode 1 VF : flux HLS 90 s http://127.0.0.1:8765/ep1/index.m3u8
+[10:25:02.393] DL: Épisode 2 VF : flux HLS 95 s http://127.0.0.1:8765/ep2/index.m3u8
+[10:25:03.156] RESOLVE: http://127.0.0.1:8765/index.html 0:2 : fin, lecteur 2/2 « Lecteur 2 », 2 flux vus
+[10:25:03.175] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/master.m3u8
+[10:25:03.176] DL: Épisode 3 VF : flux HLS 100 s http://127.0.0.1:8765/ep3/index.m3u8
+[10:25:03.395] DL: Les Testons - Saison 1 Épisode 2 VF : fichier 3.0 Mo, 95 s, Hls http://127.0.0.1:8765/ep2/master.m3u8
+[10:25:04.121] DL: Les Testons - Saison 1 Épisode 3 VF : fichier 3.2 Mo, 100 s, Hls http://127.0.0.1:8765/ep3/master.m3u8
+[10:25:04.976] DL: Les Testons - Saison 1 Épisode 1 VF : fichier 2.8 Mo, 90 s, Hls http://127.0.0.1:8765/ep1/master.m3u8
+[10:25:05.287] SEARCH-Yandex Vidéo: 0 résultat(s) : 
