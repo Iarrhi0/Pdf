@@ -830,7 +830,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         if (secs >= 0.5) { long b = _downloads.TotalBytes; _speed = _speed * 0.5 + (b - _lastBytes) / secs * 0.5; _lastBytes = b; _lastSample = DateTime.Now; }
         var cpu = _cpu.Sample();
         _footerLeft.Text = $"↓ {Theme.FormatBytes(_speed)}/s{(_settings.SpeedLimitKBps > 0 ? $" (limite {_settings.SpeedLimitKBps} Ko/s)" : "")}   •   Reçu : {Theme.FormatBytes(_downloads.TotalBytes)}   •   {act}/{_settings.MaxParallel} actifs   •   Pubs bloquées : {_ads.Blocked:N0}";
-        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V3.0 (08/12) By Iarrhi";
+        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V3.1 (08/12) By Iarrhi";
         Text = act > 0 ? $"Episode Search Video — {act} en cours" : "Episode Search Video";
         Detail();
     }

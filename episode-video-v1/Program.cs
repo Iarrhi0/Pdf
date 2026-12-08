@@ -24,7 +24,7 @@ internal static class Program
             try
             {
                 System.IO.File.WriteAllText(System.IO.Path.Combine(StartupLogger.LogDirectory, "plantage.txt"),
-                    $"Episode Search Video V3.0 • {DateTime.Now:dd/MM/yyyy HH:mm:ss} • Windows {Environment.OSVersion.Version}\r\n{e.ExceptionObject}");
+                    $"Episode Search Video V3.1 • {DateTime.Now:dd/MM/yyyy HH:mm:ss} • Windows {Environment.OSVersion.Version}\r\n{e.ExceptionObject}");
                 StartupLogger.Log("PLANTAGE", e.ExceptionObject?.ToString() ?? "?");
             }
             catch { }

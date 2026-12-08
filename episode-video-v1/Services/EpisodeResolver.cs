@@ -381,7 +381,12 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 // une vidéo n'est « trouvée » que si elle est assez longue : une pub de quelques secondes ne compte pas
                 foreach (var m in found.Where(m => m.Kind == MediaKind.Hls && !durations.ContainsKey(m.Url)).ToList())
                     durations[m.Url] = await HlsSeconds(m);
-                bool good = found.Any(m => !DownloadManager.AdUrls.ContainsKey(m.Url) && ((m.Kind == MediaKind.Hls && durations.TryGetValue(m.Url, out double d) && d >= minSec) || m.Kind == MediaKind.Dash || m.Size > 5_000_000 || Recipes.SameHost(url, m.Url)));
+                // une pub MP4 de 6 Mo n'est plus prise pour l'épisode : un MP4 ne compte que s'il est gros (≥ 40 Mo)
+                // ou s'il vient du même hébergeur que la vraie vidéo vue dans le navigateur
+                bool learned = Recipes.Get(url) != null;
+                bool good = found.Any(m => !DownloadManager.AdUrls.ContainsKey(m.Url) && ((m.Kind == MediaKind.Hls && durations.TryGetValue(m.Url, out double d) && d >= minSec)
+                    || m.Kind == MediaKind.Dash || m.Kind != MediaKind.Hls && !learned && m.Size >= 40_000_000 || Recipes.SameHost(url, m.Url) && m.Kind != MediaKind.Hls
+                    || Recipes.SameHost(url, m.Url) && !durations.ContainsKey(m.Url)));
                 if (good)
                 {
                     firstFound ??= DateTime.Now;
@@ -405,7 +410,7 @@ if(!best)return '';best.scrollIntoView({block:'center'});var r=best.getBoundingC
                 // lecteur mort (aucune vidéo ni pub au bout de 8 s) ou rien de valable après 25 s (40 s si une pub a été passée) : lecteur suivant
                 bool activity = s.Sniffer.Snapshot().Any(m => m.FoundAt > serverStart) || lastSkip > serverStart;
                 bool skippedHere = lastSkip > serverStart;
-                if (!good && serverCount > 1 && (onSrv >= (skippedHere ? 40 : 25) || onSrv >= 8 && !activity)) serverRounds = 12;
+                if (!good && serverCount > 1 && (onSrv >= (skippedHere ? 40 : 25) || onSrv >= 15 && !activity)) serverRounds = 12;
                 // rien de valable : on essaie le serveur suivant (Vidzy en panne → Uqload…)
                 if (!good && serverRounds >= 12)
                 {
