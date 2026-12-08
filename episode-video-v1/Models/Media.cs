@@ -40,7 +40,7 @@ public sealed class MediaInfo
                    ?? vs.OrderBy(v => v.H == 0 ? int.MaxValue : v.H).ThenBy(v => v.Bw).First();
         long size = (long)(pick.Bw / 8.0 * Seconds);
         string s = $"HLS {(pick.H > 0 ? pick.H + "p" : "")} • {(int)(Seconds / 60)}:{(int)(Seconds % 60):00} • ≈{size / 1048576.0:0} Mo";
-        if (pick.H > quality + 40) s += $" → réduit en {quality}p (≈{EstimateReduced(quality, Seconds) / 1048576.0:0} Mo)";
+        if (pick.H > quality + 40) s += $" (le site n'a pas de {quality}p : plus petite qualité proposée)";
         return s + (Checked ? (Seconds < 60 ? " • pub ?" : " ✓") : "");
     }
 

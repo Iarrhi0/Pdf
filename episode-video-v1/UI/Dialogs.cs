@@ -14,10 +14,10 @@ namespace EpisodeSearchVideo.UI;
 
 internal static class Q
 {
-    public static readonly int[] Values = { 0, 1080, 720, 480, 360 };
+    public static readonly int[] Values = { 0, 1080, 720, 480, 360, 240 };
     public static ComboBox Combo(int value)
     {
-        var c = Ui.Combo("Meilleure", "1080p", "720p", "480p", "360p");
+        var c = Ui.Combo("Meilleure", "1080p", "720p", "480p", "360p", "240p");
         c.Width = 120;
         c.SelectedIndex = Math.Max(0, Array.IndexOf(Values, value));
         return c;

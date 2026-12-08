@@ -38,7 +38,7 @@ public sealed class AppSettings
     /// <summary>Pare-pubs : les redirections vers un autre site partent dans une 2ᵉ fenêtre.</summary>
     public bool BlockRedirects { get; set; } = true;
     /// <summary>Si le site n'a pas la qualité choisie (ex. 360p), la vidéo est réduite à l'enregistrement (fichier bien plus léger).</summary>
-    public bool ReduceSize { get; set; } = true;
+    public bool ReduceSize { get; set; }
 
     public string HomeUrl { get; set; } = "";
     public List<FavoriteItem> Favorites { get; set; } = new();
@@ -54,6 +54,7 @@ public sealed class AppSettings
         MaxParallel = Math.Clamp(MaxParallel, 1, 8);
         if (SettingsVersion < 2) { if (Connections < 16) Connections = 16; if (ConnectionsPerHost < 48) ConnectionsPerHost = 48; SettingsVersion = 2; } // moteur accéléré
         if (SettingsVersion < 3) { if (AutoRetry < 5) AutoRetry = 5; SettingsVersion = 3; } // plus d'essais = plus de lecteurs essayés
+        if (SettingsVersion < 4) { ReduceSize = false; SettingsVersion = 4; } // téléchargement normal, sans réencodage (choisir 240p/360p pour des fichiers plus légers)
         Connections = Math.Clamp(Connections, 1, 32);
         ConnectionsPerHost = Math.Clamp(ConnectionsPerHost, 2, 96);
         SpeedLimitKBps = Math.Clamp(SpeedLimitKBps, 0, 1_000_000);
