@@ -26,7 +26,7 @@ public sealed class AppSettings
     public int AutoRetry { get; set; } = 5;
     public bool StartPaused { get; set; }
     /// <summary>Qualité par défaut : hauteur en pixels (0 = meilleure disponible).</summary>
-    public int DefaultQuality { get; set; } = 720;
+    public int DefaultQuality { get; set; } = 240;
     public bool RemuxToMp4 { get; set; } = true;
 
     public bool WatchClipboard { get; set; } = true;
@@ -54,12 +54,13 @@ public sealed class AppSettings
         MaxParallel = Math.Clamp(MaxParallel, 1, 8);
         if (SettingsVersion < 2) { if (Connections < 16) Connections = 16; if (ConnectionsPerHost < 48) ConnectionsPerHost = 48; SettingsVersion = 2; } // moteur accéléré
         if (SettingsVersion < 3) { if (AutoRetry < 5) AutoRetry = 5; SettingsVersion = 3; } // plus d'essais = plus de lecteurs essayés
-        if (SettingsVersion < 4) { ReduceSize = false; SettingsVersion = 4; } // téléchargement normal, sans réencodage (choisir 240p/360p pour des fichiers plus légers)
+        if (SettingsVersion < 4) { ReduceSize = false; SettingsVersion = 4; }
+        if (SettingsVersion < 5) { DefaultQuality = 240; ReduceSize = true; SettingsVersion = 5; } // 240p par défaut, réduction cochée (case « Réduire » à côté de la qualité) // téléchargement normal, sans réencodage (choisir 240p/360p pour des fichiers plus légers)
         Connections = Math.Clamp(Connections, 1, 32);
         ConnectionsPerHost = Math.Clamp(ConnectionsPerHost, 2, 96);
         SpeedLimitKBps = Math.Clamp(SpeedLimitKBps, 0, 1_000_000);
         AutoRetry = Math.Clamp(AutoRetry, 0, 6);
-        if (DefaultQuality is not (0 or 360 or 480 or 720 or 1080)) DefaultQuality = 720;
+        if (DefaultQuality is not (0 or 240 or 360 or 480 or 720 or 1080)) DefaultQuality = 240;
         if (string.IsNullOrWhiteSpace(FileNameTemplate)) FileNameTemplate = "{serie} - {titre}";
         if (string.IsNullOrWhiteSpace(DownloadFolder))
             DownloadFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Videos", "Episode Search Video");

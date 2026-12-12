@@ -44,6 +44,9 @@ public sealed class MainForm : ThemedForm
     private readonly FlowLayoutPanel _infoButtons = new() { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, BackColor = Color.Transparent };
     private ModernButton _capture = null!, _dlBtn = null!, _pauseToggle = null!;
     private ComboBox _quality = null!;
+    private ComboBox _server = null!;
+    private CheckBox _reduceChk = null!;
+    private bool _serverFill;
     private EpisodeResolver? _resolver;
     private ModernButton _compactBtn = null!;
     private Control? _navBar, _actionsBar;
@@ -118,6 +121,25 @@ public sealed class MainForm : ThemedForm
         _quality = Q.Combo(_settings.DefaultQuality);
         _quality.Margin = new Padding(6, 9, 6, 0);
         _tips.SetToolTip(_quality, "Qualité voulue");
+        _quality.SelectedIndexChanged += (_, _) => UpdateCapture();
+        // réduction oui / non, juste à côté de la qualité
+        _reduceChk = new CheckBox { Text = "Réduire", Checked = _settings.ReduceSize, AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Surface, Margin = new Padding(2, 13, 8, 0) };
+        _tips.SetToolTip(_reduceChk, "Coché : si le site n'a pas la qualité choisie (ex. 240p), la vidéo est réduite après le téléchargement (≈ 50 Mo pour 20 min en 240p).\nDécoché : téléchargement normal, plus rapide, fichier plus gros.");
+        _reduceChk.CheckedChanged += (_, _) => { _settings.ReduceSize = _reduceChk.Checked; SettingsStore.Save(_settings); UpdateCapture(); };
+        // lecteur à utiliser pour toute la série (UQLOAD, VIDMOLY, SIBNET…)
+        _server = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Margin = new Padding(0, 9, 6, 0), FlatStyle = FlatStyle.Flat, BackColor = Theme.Surface2, ForeColor = Theme.Text };
+        _server.Items.Add("Lecteur : auto");
+        _server.SelectedIndex = 0;
+        _tips.SetToolTip(_server, "Lecteur utilisé pour télécharger toute la série (les autres sont essayés seulement s'il ne marche pas)");
+        _server.SelectedIndexChanged += (_, _) =>
+        {
+            if (_serverFill || _server.SelectedIndex <= 0) return;
+            string page = _browser.Source?.ToString() ?? "";
+            int idx = _server.SelectedIndex - 1;
+            DownloadManager.RememberServer(page, idx);
+            if (Uri.TryCreate(page, UriKind.Absolute, out var u)) EpisodeResolver.LiveGood[EpisodeResolver.SiteRoot(u.Host)] = idx;
+            _header.SetStatus($"Lecteur « {_server.SelectedItem} » choisi pour tous les épisodes", Theme.Green);
+        };
         var series = new ModernButton("Analyser la série", Glyph.List, Theme.Violet, 38);
         series.Click += async (_, _) => await AnalyzeAsync(false);
         var all = new ModernButton("Toute la série", Glyph.FastForward, Theme.Green, 38);
@@ -132,7 +154,7 @@ public sealed class MainForm : ThemedForm
         var folder = new ModernButton("", Glyph.Folder, Theme.Surface3, 38);
         folder.Click += (_, _) => Explorer(_settings.DownloadFolder);
         _tips.SetToolTip(folder, "Dossier des vidéos (Ctrl+O)");
-        actions.Controls.AddRange(new Control[] { _dlBtn, more, _quality, series, all, find, add, cat, folder });
+        actions.Controls.AddRange(new Control[] { _dlBtn, more, _quality, _reduceChk, _server, series, all, find, add, cat, folder });
 
         // bandeau d'information (série détectée, lien copié…)
         _infoText.TextAlign = ContentAlignment.MiddleLeft;
@@ -308,6 +330,7 @@ public sealed class MainForm : ThemedForm
                 if (e.IsSuccess)
                 {
                     AddHistory(_browser.Source?.ToString());
+                    _ = FillServersAsync();
                     if (_autoCapture) { _autoCapture = false; await Task.Delay(10000); DownloadCurrent(null); }
                     await DetectSeriesAsync();
                 }
@@ -554,6 +577,37 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         catch { }
     }
 
+    /// <summary>Liste des lecteurs de la page (UQLOAD, VIDMOLY…) dans le menu « Lecteur », avec celui déjà retenu.</summary>
+    private async Task FillServersAsync()
+    {
+        foreach (int wait in new[] { 1500, 4000 })
+        {
+            await Task.Delay(wait);
+            try
+            {
+                if (_browser.CoreWebView2 == null) return;
+                string page = _browser.Source?.ToString() ?? "";
+                string r = await _browser.CoreWebView2.ExecuteScriptAsync(EpisodeResolver.ServerTabsJs + "(-1)");
+                string raw = System.Text.Json.JsonSerializer.Deserialize<string>(r) ?? "";
+                if (raw.Length < 2) continue;
+                using var d = System.Text.Json.JsonDocument.Parse(raw);
+                if (!d.RootElement.TryGetProperty("count", out var c) || c.GetInt32() < 2) continue;
+                var names = new List<string>();
+                if (d.RootElement.TryGetProperty("names", out var ns)) foreach (var n in ns.EnumerateArray()) names.Add(n.GetString() ?? "");
+                while (names.Count < c.GetInt32()) names.Add($"Lecteur {names.Count + 1}");
+                int known = DownloadManager.KnownServer(page);
+                _serverFill = true;
+                _server.Items.Clear();
+                _server.Items.Add("Lecteur : auto");
+                foreach (var n in names) _server.Items.Add(n.Length > 0 ? n : $"Lecteur {_server.Items.Count}");
+                _server.SelectedIndex = known >= 0 && known < names.Count ? known + 1 : 0;
+                _serverFill = false;
+                return;
+            }
+            catch { _serverFill = false; }
+        }
+    }
+
     private string _learnedServerFor = "";
 
     /// <summary>La vidéo joue dans le navigateur : on retient le lecteur choisi (ex. « Lecteur 2 ») pour tous les épisodes.</summary>
@@ -588,7 +642,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         {
             var best = list.Where(x => x.LooksReal).OrderByDescending(x => x.Seconds).ThenByDescending(x => x.Size).FirstOrDefault() ?? MediaSniffer.Pick(real.Count > 0 ? real : list, Quality);
             if (best != null && best.LooksReal) { Recipes.Learn(_browser.Source?.ToString() ?? "", best); _ = LearnServerAsync(); } // on retient d'où vient la vraie vidéo et sur quel lecteur
-            _capture.Text = $"Télécharger cette vidéo • {best?.LabelFor(Q.Values[Math.Max(0, _quality.SelectedIndex)])}";
+            _capture.Text = $"Télécharger cette vidéo • {best?.LabelFor(Q.Values[Math.Max(0, _quality.SelectedIndex)], _settings.ReduceSize)}";
             _capture.Location = new Point(_capture.Parent!.Width - _capture.Width - 18, 14);
             _capture.BringToFront();
         }
@@ -830,7 +884,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 12px}.g{display:grid;grid-template-
         if (secs >= 0.5) { long b = _downloads.TotalBytes; _speed = _speed * 0.5 + (b - _lastBytes) / secs * 0.5; _lastBytes = b; _lastSample = DateTime.Now; }
         var cpu = _cpu.Sample();
         _footerLeft.Text = $"↓ {Theme.FormatBytes(_speed)}/s{(_settings.SpeedLimitKBps > 0 ? $" (limite {_settings.SpeedLimitKBps} Ko/s)" : "")}   •   Reçu : {Theme.FormatBytes(_downloads.TotalBytes)}   •   {act}/{_settings.MaxParallel} actifs   •   Pubs bloquées : {_ads.Blocked:N0}";
-        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V3.7 (08/12) By Iarrhi";
+        _footerRight.Text = $"CPU {cpu.AppCpu:0}% • RAM {cpu.RamMb:0} Mo • yt-dlp {(_tools.YtDlp != null ? "✓" : "—")} • ffmpeg {(_tools.Ffmpeg != null ? "✓" : "—")} • V3.8 (12/12) By Iarrhi";
         Text = act > 0 ? $"Episode Search Video — {act} en cours" : "Episode Search Video";
         Detail();
     }

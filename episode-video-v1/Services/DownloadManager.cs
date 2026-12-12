@@ -37,6 +37,9 @@ public sealed class DownloadManager : IDisposable
         return new();
     }
     /// <summary>Lecteur que l'utilisateur a choisi et qui marche (vu dans le navigateur) : les épisodes commencent par lui.</summary>
+    /// <summary>Lecteur retenu pour ce site (-1 si aucun).</summary>
+    public static int KnownServer(string pageUrl) => GoodServer.TryGetValue(HostOf(pageUrl), out int i) ? i : -1;
+
     public static void RememberServer(string pageUrl, int idx)
     {
         string h = HostOf(pageUrl);
@@ -364,7 +367,7 @@ public sealed class DownloadManager : IDisposable
             }
 
             // le site n'a pas la qualité choisie (ex. que du 1080p) : réduction à la qualité voulue → fichier léger
-            if ((_settings.ReduceSize || job.Quality == 240) && job.Quality > 0 && _tools.Ffmpeg != null && secs > 0) // 240p choisi : version légère (~50 Mo / 20 min) même si le site ne l'a pas
+            if (_settings.ReduceSize && job.Quality > 0 && _tools.Ffmpeg != null && secs > 0) // case « Réduire » cochée : version légère même si le site n'a pas la qualité choisie
             {
                 int h = await _tools.HeightAsync(final, token);
                 if (h > job.Quality + 40)

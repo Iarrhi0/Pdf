@@ -31,7 +31,7 @@ public sealed class MediaInfo
     public List<(int H, long Bw)> Variants { get; } = new();
 
     /// <summary>Étiquette pour la qualité choisie : taille réelle de la version qui sera téléchargée.</summary>
-    public string LabelFor(int quality)
+    public string LabelFor(int quality, bool reduce = false)
     {
         (int H, long Bw)[] vs;
         lock (Variants) vs = Variants.ToArray();
@@ -40,7 +40,7 @@ public sealed class MediaInfo
                    ?? vs.OrderBy(v => v.H == 0 ? int.MaxValue : v.H).ThenBy(v => v.Bw).First();
         long size = (long)(pick.Bw / 8.0 * Seconds);
         string s = $"HLS {(pick.H > 0 ? pick.H + "p" : "")} • {(int)(Seconds / 60)}:{(int)(Seconds % 60):00} • ≈{size / 1048576.0:0} Mo";
-        if (pick.H > quality + 40) s += quality == 240 ? $" → réduit en 240p (≈{EstimateReduced(240, Seconds) / 1048576.0:0} Mo)" : $" (le site n'a pas de {quality}p : plus petite qualité proposée)";
+        if (pick.H > quality + 40) s += reduce ? $" → réduit en {quality}p (≈{EstimateReduced(quality, Seconds) / 1048576.0:0} Mo)" : $" (pas de {quality}p sur le site)";
         return s + (Checked ? (Seconds < 60 ? " • pub ?" : " ✓") : "");
     }
 
